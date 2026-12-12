@@ -147,10 +147,11 @@ func (r *Repo) FastForward(ctx context.Context, branch string) error {
 	return err
 }
 
-// Rebase replays the local commits on origin/<branch>. On a conflict, it
+// Rebase replays the local commits on origin/<branch>, setting other
+// changes aside meanwhile. On a conflict, it
 // aborts the rebase and returns ErrConflict.
 func (r *Repo) Rebase(ctx context.Context, branch string) error {
-	_, err := r.run(ctx, "rebase", "--quiet", "origin/"+branch)
+	_, err := r.run(ctx, "rebase", "--quiet", "--autostash", "origin/"+branch)
 	if err == nil {
 		return nil
 	}
