@@ -33,3 +33,14 @@ func baseLanguage(lang string) string {
 	base, _, _ := strings.Cut(lang, "-")
 	return base
 }
+
+// Lookup returns the text for lang or its base language only, without
+// falling back to other languages.
+func (t Text) Lookup(lang string) (string, bool) {
+	for _, l := range []string{lang, baseLanguage(lang)} {
+		if s, ok := t[l]; ok && l != "" {
+			return s, true
+		}
+	}
+	return "", false
+}
