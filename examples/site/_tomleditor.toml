@@ -1,0 +1,127 @@
+# tomleditor の設定ファイルの例
+#   どのファイルの・どの項目を・どんな入力欄で編集するかを書く
+
+[repository]
+branch = "main"
+
+[preview]
+command = ["npm", "run", "serve"]
+url = "http://localhost:3000/"
+
+# ------------------------------------------------------------
+# お知らせ
+# ------------------------------------------------------------
+[[file]]
+path = "_data/news.toml"
+label = { ja = "お知らせ", en = "News" }
+
+  [[file.field]]
+  key = "news"
+  type = "table_array"
+  label = { ja = "お知らせ", en = "News" }
+  sort = { key = "date", order = "desc" }
+
+    [[file.field.item]]
+    key = "date"
+    type = "date"
+    required = true
+    label = { ja = "日付", en = "Date" }
+
+    [[file.field.item]]
+    key = "title"
+    type = "string"
+    required = true
+    label = { ja = "見出し", en = "Title" }
+
+    [[file.field.item]]
+    key = "body"
+    type = "text"
+    label = { ja = "本文", en = "Body" }
+
+# ------------------------------------------------------------
+# 営業時間
+# ------------------------------------------------------------
+[[file]]
+path = "_data/hours.toml"
+label = { ja = "営業時間", en = "Hours" }
+
+  [[file.field]]
+  key = "notes"
+  type = "string_list"
+  label = { ja = "注意書き", en = "Notes" }
+
+  [[file.field]]
+  key = "closed"
+  type = "table_array"
+  label = { ja = "臨時休業・時間変更", en = "Closures and changes" }
+
+    [[file.field.item]]
+    key = "date"
+    type = "date"
+    required = true
+    label = { ja = "日付", en = "Date" }
+
+    [[file.field.item]]
+    key = "end"
+    type = "date"
+    label = { ja = "最終日", en = "Last day" }
+    help = { ja = "1日だけなら空欄", en = "Leave empty for a single day" }
+
+    [[file.field.item]]
+    key = "type"
+    type = "enum"
+    required = true
+    label = { ja = "種類", en = "Type" }
+    options = [
+      { value = "休業", label = { en = "Closed" } },
+      { value = "時間変更", label = { en = "Changed hours" } },
+    ]
+
+    [[file.field.item]]
+    key = "note"
+    type = "string"
+    label = { ja = "説明", en = "Note" }
+
+# ------------------------------------------------------------
+# 基本情報
+# ------------------------------------------------------------
+[[file]]
+path = "_data/info.toml"
+label = { ja = "基本情報", en = "About" }
+
+  [[file.field]]
+  key = "name"
+  type = "string"
+  required = true
+  label = { ja = "店名", en = "Name" }
+
+  [[file.field]]
+  key = "tel"
+  type = "string"
+  label = { ja = "電話番号", en = "Phone" }
+  placeholder = { ja = "例: 03-1234-5678", en = "e.g. 03-1234-5678" }
+
+  [[file.field]]
+  key = "since"
+  type = "integer"
+  label = { ja = "開店した年", en = "Opened in" }
+
+  [[file.field]]
+  key = "access"
+  type = "table"
+  label = { ja = "アクセス", en = "Access" }
+
+    [[file.field.item]]
+    key = "transport"
+    type = "string_list"
+    label = { ja = "交通手段", en = "Transport" }
+
+    [[file.field.item]]
+    key = "parking"
+    type = "bool"
+    label = { ja = "駐車場あり", en = "Parking" }
+
+  [[file.field]]
+  key = "reservation_url"
+  type = "url"
+  label = { ja = "予約ページのURL", en = "Reservation URL" }
