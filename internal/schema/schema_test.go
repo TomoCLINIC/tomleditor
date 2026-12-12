@@ -88,6 +88,12 @@ func TestTextGet(t *testing.T) {
 		{Text{"ja": "日", "de": "D"}, "fr", "D"},
 		{nil, "ja", ""},
 	}
+	if s, ok := (Text{"en": "E", "pt": "P"}).Lookup("pt-BR"); s != "P" || !ok {
+		t.Errorf("Lookup = %q, %v", s, ok)
+	}
+	if _, ok := (Text{"en": "E"}).Lookup("ja"); ok {
+		t.Error("Lookup fell back to English")
+	}
 	for _, tt := range tests {
 		if got := tt.text.Get(tt.lang); got != tt.want {
 			t.Errorf("%v.Get(%q) = %q, want %q", tt.text, tt.lang, got, tt.want)
