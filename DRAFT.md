@@ -259,7 +259,7 @@ label = { ja = "診療時間", en = "Hours" }
 ## リポジトリ
 
 - `github.com/TomoCLINIC/tomleditor`（public）
-- ライセンス: MIT か Apache-2.0（Guigui を使うなら Apache-2.0 に揃えるのも手）
+- ライセンス: Apache-2.0（`LICENSE`）
 - 構成案
 
 ```
@@ -291,6 +291,7 @@ tomleditor/
 ## 未決事項
 
 - [x] アプリ名: `tomleditor`
+- [x] ライセンス: Apache-2.0
 - [ ] UI を Guigui と Flutter のどちらで作るか（M2 で決める）
 - [ ] 設定ファイルの名前と置き場所（`_tomleditor.toml`? `.github/tomleditor.toml`?）
 - [ ] 入力のたびにファイルへ書き込むか、「プレビューに反映」ボタンを押したときだけにするか
