@@ -1,0 +1,53 @@
+# tomleditor
+
+[![Test](https://github.com/TomoCLINIC/tomleditor/actions/workflows/test.yaml/badge.svg?branch=main)](https://github.com/TomoCLINIC/tomleditor/actions/workflows/test.yaml)
+
+Git リポジトリの中の TOML データ（Lume の `_data/*.toml` など）を、設定ファイルを元にした画面で編集し、
+commit・push までできるようにするアプリです。**開発中**です。計画は [DRAFT.md](DRAFT.md) を見てください。
+
+A schema-driven editor for TOML data files in a local Git repository. Work in progress.
+
+## 設定ファイル
+
+対象リポジトリのルートに `_tomleditor.toml` を置き、どのファイルの・どの項目を・どんな入力欄で編集するかを書きます。
+例は [examples/site/_tomleditor.toml](examples/site/_tomleditor.toml) にあります。
+
+| type | TOML の値 |
+| --- | --- |
+| `string` / `text` / `enum` / `url` | 文字列（`text` は複数行、`enum` は `options` のどれか、`url` は http(s) の URL） |
+| `integer` / `bool` / `date` | 整数／真偽値／日付（`2026-12-01`） |
+| `string_list` / `integer_list` | 文字列／整数の配列 |
+| `table` / `table_array` | テーブル／配列テーブル（`[[x]]`）。中の項目を `[[file.field.item]]` に書く |
+
+TOML ファイルのコメントや並び順は保ったまま、変わった値だけを書き換えます。
+
+## tomleditor-core
+
+画面のない CLI です。入出力は JSON です。
+
+```sh
+go run ./cmd/tomleditor-core -C examples/site check
+go run ./cmd/tomleditor-core -C examples/site get _data/news.toml > news.json
+# news.json を書き換えてから
+go run ./cmd/tomleditor-core -C examples/site set -n _data/news.toml < news.json  # 差分だけ表示
+go run ./cmd/tomleditor-core -C examples/site set _data/news.toml < news.json     # 書き込む
+```
+
+| コマンド | 内容 |
+| --- | --- |
+| `schema` | 設定ファイルを JSON で表示 |
+| `check` | 設定ファイルと、各ファイルの今の値を検証 |
+| `get <path>` | ファイルの値を JSON で表示（日付は `"2026-12-01"`） |
+| `set [-n] <path>` | 標準入力の JSON の値をファイルに書き、差分を表示。`-n` なら書かない |
+
+終了コードは、`check` / `set` で問題が見つかったら 1、それ以外のエラーは 2 です。
+
+## 開発
+
+```sh
+go test ./...
+```
+
+## ライセンス
+
+[Apache-2.0](LICENSE)
