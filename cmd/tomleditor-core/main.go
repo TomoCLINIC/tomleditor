@@ -27,6 +27,7 @@ import (
 
 	"github.com/aymanbagabas/go-udiff"
 
+	"github.com/TomoCLINIC/tomleditor/internal/app"
 	"github.com/TomoCLINIC/tomleditor/internal/schema"
 	"github.com/TomoCLINIC/tomleditor/internal/tomledit"
 )
@@ -244,34 +245,9 @@ func (c *cli) set(args []string, stderr io.Writer) error {
 	out.Changed = out.Diff != ""
 	if out.Changed && !*dryRun {
 		name := filepath.Join(c.dir, filepath.FromSlash(f.Path))
-		if err := writeFile(name, after); err != nil {
+		if err := app.WriteFile(name, after); err != nil {
 			return err
 		}
 	}
 	return c.print(out)
-}
-
-// writeFile replaces a file through a temporary file in the same
-// directory, so that it is never left half-written.
-func writeFile(name string, b []byte) error {
-	info, err := os.Stat(name)
-	if err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(name), "."+filepath.Base(name)+".*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(b); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Chmod(tmp.Name(), info.Mode().Perm()); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), name)
 }
