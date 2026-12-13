@@ -1,0 +1,14 @@
+# 基本情報
+name = "Example Cafe"
+tel = ""
+since = 2026
+
+# 予約ページ（空欄ならボタンを出さない）
+reservation_url = ""
+
+[access]
+# 行を増やす・減らすのは自由です
+transport = [
+  "Example駅から徒歩5分",
+]
+parking = false
