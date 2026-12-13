@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Based on the TOML logo (https://github.com/toml-lang/toml, MIT License, Copyright (c) Tom Preston-Werner) -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#ECEDEE"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)" stroke="#D6D7D8" stroke-width="4"/>
+  <g transform="translate(196 196) scale(1.58)">
+    <path fill="#7E7F7F" d="M28.6,30.5h75.1v37.3H69v262.7h34.7V368H28.6V30.5z"/>
+    <path fill="#000000" d="M276.4,101.5v39.1h-60.1v181.9H174V140.6h-60.4v-39.1H276.4z"/>
+    <path fill="#7E7F7F" d="M365.7,368h-75.1v-37.3h34.7V68h-34.7V30.5h75.1V368z"/>
+  </g>
+  <!-- Pencil: drawn along +x from its tip, then turned to point down-left. -->
+  <g transform="translate(575 835) rotate(-45)">
+    <g stroke="#FFFFFF" stroke-width="22" stroke-linejoin="round">
+      <path d="M0,0 L95,-46 L400,-46 Q440,-46 440,-6 L440,6 Q440,46 400,46 L95,46 Z" fill="#FFFFFF"/>
+    </g>
+    <path d="M0,0 L95,-46 L95,46 Z" fill="#F2D3A2"/>
+    <path d="M0,0 L34,-16.5 L34,16.5 Z" fill="#2B2B2B"/>
+    <rect x="95" y="-46" width="240" height="92" fill="#F5B32E"/>
+    <rect x="95" y="-46" width="240" height="30" fill="#F8C653"/>
+    <rect x="95" y="16" width="240" height="30" fill="#E39B12"/>
+    <rect x="335" y="-46" width="40" height="92" fill="#B9BCC0"/>
+    <rect x="345" y="-46" width="8" height="92" fill="#9A9DA2"/>
+    <path d="M375,-46 L400,-46 Q440,-46 440,-6 L440,6 Q440,46 400,46 L375,46 Z" fill="#EF8A8A"/>
+  </g>
+</svg>
