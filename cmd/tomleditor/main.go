@@ -28,7 +28,6 @@ func main() {
 		os.Exit(2)
 	}
 	root := ui.NewRoot(flag.Arg(0))
-	defer root.Close()
 	err := guigui.Run(root, &guigui.RunOptions{
 		Title:         "tomleditor",
 		WindowSize:    image.Pt(1100, 800),
@@ -36,7 +35,6 @@ func main() {
 	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		root.Close()
 		os.Exit(1)
 	}
 }

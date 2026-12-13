@@ -32,7 +32,6 @@ go run ./cmd/tomleditor ~/path/to/site   # 省略すると前回開いたフォ�
   問題がある値は赤く表示し、直すまで書き込みません。
 - **変更を見る**：保存していない差分。**取り消す**：保存していない変更を捨てる。
 - **保存**：変更したファイルを commit。**公開**：push（拒否されたら取り込んで 1 回だけやり直す）。
-- **プレビュー**：設定の `[preview]` のコマンドを起動し、準備ができたらブラウザで URL を開く。
 - git の認証は今の設定（ssh / credential helper / gh）をそのまま使います。
   `user.name` / `user.email` がなければ、保存時に入力を求めます。
 - 前回開いたフォルダは `~/.config/tomleditor/state.toml`（`$XDG_CONFIG_HOME` があればその下、Windows は `%AppData%\tomleditor\state.toml`）に覚えておきます。

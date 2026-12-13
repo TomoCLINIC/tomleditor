@@ -15,7 +15,6 @@ import (
 	"github.com/TomoCLINIC/tomleditor/internal/app"
 	"github.com/TomoCLINIC/tomleditor/internal/git"
 	"github.com/TomoCLINIC/tomleditor/internal/i18n"
-	"github.com/TomoCLINIC/tomleditor/internal/preview"
 	"github.com/TomoCLINIC/tomleditor/internal/schema"
 )
 
@@ -60,9 +59,6 @@ type State struct {
 
 	dialog   dialogKind
 	diffText string
-
-	preview      *preview.Server
-	previewReady bool
 
 	results chan func()
 	// generation changes whenever the state changes outside of event
@@ -243,7 +239,6 @@ func (s *State) open(dir string) {
 		return
 	}
 	saveLastDir(root)
-	s.stopPreview()
 	s.dir = root
 	s.editor = nil
 	s.selected = 0
@@ -253,7 +248,6 @@ func (s *State) open(dir string) {
 
 // closeRepository goes back to the screen to open a repository.
 func (s *State) closeRepository() {
-	s.stopPreview()
 	s.dir = ""
 	s.editor = nil
 	s.message = ""
@@ -498,86 +492,4 @@ func (s *State) showDiff() {
 			s.dialog = dialogDiff
 		}
 	})
-}
-
-func (s *State) togglePreview() {
-	if s.preview != nil {
-		s.stopPreview()
-		return
-	}
-	c := s.editor.Config
-	if c == nil || len(c.Preview.Command) == 0 {
-		s.setMessage(s.T("preview.none"), true)
-		return
-	}
-	srv, err := preview.Start(s.dir, c.Preview.Command)
-	if err != nil {
-		s.setMessage(s.T("preview.failed", err.Error()), true)
-		return
-	}
-	s.preview, s.previewReady = srv, false
-	s.setMessage(s.T("preview.started"), false)
-	url := c.Preview.URL
-	if url == "" {
-		return
-	}
-	s.background(func(ctx context.Context) func() {
-		ctx, cancel := context.WithTimeout(ctx, 55*time.Second)
-		defer cancel()
-		err := srv.WaitReady(ctx, url)
-		if err != nil && !errors.Is(err, context.DeadlineExceeded) {
-			// It exited, or the URL is wrong: do not leave it running.
-			srv.Stop()
-		}
-		return func() {
-			if s.preview != srv {
-				return
-			}
-			switch {
-			case errors.Is(err, context.DeadlineExceeded):
-				s.setMessage(s.T("preview.timeout"), true)
-			case err != nil:
-				s.setMessage(s.T("preview.exited", lastLine(srv.Output(), err)), true)
-				s.preview = nil
-			default:
-				s.previewReady = true
-				if err := preview.OpenURL(url); err != nil {
-					s.setError(err)
-					return
-				}
-				s.setMessage(s.T("preview.opened", url), false)
-			}
-		}
-	})
-}
-
-func lastLine(output string, err error) string {
-	lines := strings.Split(strings.TrimSpace(output), "\n")
-	if l := strings.TrimSpace(lines[len(lines)-1]); l != "" {
-		return l
-	}
-	return err.Error()
-}
-
-func (s *State) stopPreview() {
-	if s.preview == nil {
-		return
-	}
-	s.preview.Stop()
-	s.preview = nil
-	s.generation++
-}
-
-// checkPreview notices a preview command that stopped by itself.
-func (s *State) checkPreview() {
-	if s.preview == nil {
-		return
-	}
-	if exited, err := s.preview.Exited(); exited {
-		if err == nil {
-			err = errors.New("exited")
-		}
-		s.setMessage(s.T("preview.exited", lastLine(s.preview.Output(), err)), true)
-		s.preview = nil
-	}
 }
