@@ -210,6 +210,66 @@ x = 1
 			want:   "x = 1\n\n[[news]]\ndate = 2026-01-01\ntitle = \"a\"\n\n[[news]]\ndate = 2026-01-02\ntitle = \"b\"\n",
 		},
 		{
+			name:   "editing an element keeps it in place",
+			fields: newsFields,
+			src: `# A
+[[news]]
+date = 2026-01-01
+title = "a"
+extra = 1
+
+# B
+[[news]]
+date = 2026-01-02
+title = "b"
+extra = 2
+`,
+			change: func(v schema.Values) { v["news"].([]schema.Values)[0]["title"] = "a2" },
+			want: `# A
+[[news]]
+date = 2026-01-01
+title = "a2"
+extra = 1
+
+# B
+[[news]]
+date = 2026-01-02
+title = "b"
+extra = 2
+`,
+		},
+		{
+			name:   "editing one element and removing another",
+			fields: newsFields,
+			src: `[[news]]
+date = 2026-01-01
+title = "a"
+
+[[news]]
+date = 2026-01-02
+title = "b"
+extra = 2
+
+[[news]]
+date = 2026-01-03
+title = "c"
+`,
+			change: func(v schema.Values) {
+				l := v["news"].([]schema.Values)
+				l[1]["title"] = "b2"
+				v["news"] = l[1:]
+			},
+			want: `[[news]]
+date = 2026-01-02
+title = "b2"
+extra = 2
+
+[[news]]
+date = 2026-01-03
+title = "c"
+`,
+		},
+		{
 			name:   "CRLF",
 			fields: newsFields,
 			src:    "[[news]]\r\ndate = 2026-01-01\r\ntitle = \"a\"\r\n",
@@ -279,5 +339,52 @@ type = "table"
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q does not contain %q", err, want)
 		}
+	}
+}
+
+func TestApplyToEmptyArray(t *testing.T) {
+	fs := fields(t, newsFields)
+	d, err := Parse([]byte("news = []\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Apply(fs, schema.Values{"news": news("2026-01-01", "a")}); err == nil {
+		t.Error("no error")
+	}
+}
+
+func TestApplyInsertAtStart(t *testing.T) {
+	fs := fields(t, newsFields)
+	src := `# A
+[[news]]
+date = 2026-01-01
+title = "a"
+extra = 1
+
+# B
+[[news]]
+date = 2026-01-02
+title = "b"
+extra = 2
+`
+	d, err := Parse([]byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := d.Read(fs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := v["news"].([]schema.Values)
+	l[0]["title"] = "a2"
+	v["news"] = append(news("2026-01-03", "x"), l...)
+	if err := d.Apply(fs, v); err != nil {
+		t.Fatal(err)
+	}
+	// The new element goes to the end: the edit package cannot insert.
+	want := src[:strings.Index(src, `"a"`)] + `"a2"` + src[strings.Index(src, `"a"`)+3:] +
+		"\n[[news]]\ndate = 2026-01-03\ntitle = \"x\"\n"
+	if got := string(d.Bytes()); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 }

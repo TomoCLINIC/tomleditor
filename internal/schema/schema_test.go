@@ -151,4 +151,10 @@ func TestCheckAndDecodeJSON(t *testing.T) {
 	if !reflect.DeepEqual(vs, want2) {
 		t.Errorf("values = %#v", vs)
 	}
+
+	for _, in := range []string{`{"notes": []} x`, `{"notes": []} {}`} {
+		if _, _, err := DecodeJSON(hours, []byte(in)); err == nil {
+			t.Errorf("no error for %s", in)
+		}
+	}
 }

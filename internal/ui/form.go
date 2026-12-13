@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"slices"
 
@@ -26,9 +27,16 @@ func (p *formPanel) Build(context *guigui.Context, adder *guigui.ChildAdder) err
 		return nil
 	}
 	f := s.currentFile()
-	if f != nil && f.Err != nil {
+	var errMsg string
+	switch {
+	case s.editor != nil && s.editor.Err != nil:
+		errMsg = s.T("open.config", s.editor.Err.Error())
+	case f != nil && f.Err != nil:
+		errMsg = s.T("file.error", f.Err.Error())
+	}
+	if errMsg != "" {
 		adder.AddWidget(&p.errText)
-		p.errText.SetValue(s.T("file.error", f.Err.Error()))
+		p.errText.SetValue(errMsg)
 		p.errText.SetMultiline(true)
 		p.errText.SetWrapMode(basicwidget.WrapModeAnywhere)
 		var style basicwidget.TextStyle
@@ -121,7 +129,6 @@ type formRow struct {
 	// boundKey is what the inputs show; when the row is reused for another
 	// value, the inputs are reset.
 	boundKey string
-	parseErr parseError
 	seeding  bool
 	// hasError is whether errorText is shown.
 	hasError bool
@@ -160,11 +167,12 @@ func (r *formRow) Build(context *guigui.Context, adder *guigui.ChildAdder) error
 // configure is called by formContent's Build, before r's own Build.
 func (r *formRow) configure(context *guigui.Context, s *State, f *app.File, spec *rowSpec) {
 	r.spec = spec
-	key := spec.key()
+	// The same path in another file, or after the values are read again,
+	// is another value.
+	key := fmt.Sprint(s.loads, "\x00", f.Spec.Path, "\x00", spec.key())
 	reset := r.boundKey != key
 	if reset {
 		r.boundKey = key
-		r.parseErr = ""
 	}
 	u := basicwidget.UnitSize(context)
 
@@ -215,10 +223,11 @@ func (r *formRow) configure(context *guigui.Context, s *State, f *app.File, spec
 
 	v, ok := app.Get(f.Values, p)
 	problems := f.ProblemsAt(p)
+	d, hasDraft := s.draft(f, p)
 	var errMsg string
 	switch {
-	case r.parseErr != "":
-		errMsg = s.T(string(r.parseErr))
+	case hasDraft:
+		errMsg = s.T(string(d.err))
 	case len(problems) > 0:
 		errMsg = s.T("problem." + problems[0].Code)
 	}
@@ -280,10 +289,15 @@ func (r *formRow) configure(context *guigui.Context, s *State, f *app.File, spec
 		}
 		ti.SetPlaceholder(placeholder(field, s))
 		if reset {
+			// A draft typed before shows again, for example when coming
+			// back to this file.
+			if hasDraft {
+				text = d.text
+			}
 			r.seeding = true
 			ti.ForceSetValue(text)
 			r.seeding = false
-		} else if r.parseErr == "" {
+		} else if !hasDraft {
 			ti.SetValue(text)
 		}
 		ti.OnValueChanged(func(context *guigui.Context, text string, committed bool) {
@@ -291,7 +305,7 @@ func (r *formRow) configure(context *guigui.Context, s *State, f *app.File, spec
 				return
 			}
 			value, perr := parseValue(field, text)
-			r.parseErr = perr
+			s.setDraft(f, p, text, perr)
 			if perr != "" {
 				return
 			}

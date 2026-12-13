@@ -35,6 +35,7 @@ go run ./cmd/tomleditor ~/path/to/site   # 省略すると前回開いたフォ�
 - **プレビュー**：設定の `[preview]` のコマンドを起動し、準備ができたらブラウザで URL を開く。
 - git の認証は今の設定（ssh / credential helper / gh）をそのまま使います。
   `user.name` / `user.email` がなければ、保存時に入力を求めます。
+- 前回開いたフォルダは `~/.config/tomleditor/state.toml`（`$XDG_CONFIG_HOME` があればその下、Windows は `%AppData%\tomleditor\state.toml`）に覚えておきます。
 - 表示言語は OS の設定に従います（日本語・英語）。`GUIGUI_LOCALES=en` で切り替えられます。
 
 ## tomleditor-core

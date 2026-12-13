@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Repo is a working tree.
@@ -155,7 +156,10 @@ func (r *Repo) Rebase(ctx context.Context, branch string) error {
 	if err == nil {
 		return nil
 	}
-	if _, abortErr := r.run(ctx, "rebase", "--abort"); abortErr != nil {
+	// ctx may be what stopped the rebase: abort it anyway.
+	actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+	defer cancel()
+	if _, abortErr := r.run(actx, "rebase", "--abort"); abortErr != nil {
 		return errors.Join(err, abortErr)
 	}
 	return fmt.Errorf("%w: %w", ErrConflict, err)
@@ -194,9 +198,49 @@ func (r *Repo) Restore(ctx context.Context, paths ...string) error {
 	return err
 }
 
-// Diff returns the difference of the given paths since HEAD.
+// Untracked returns those of the given paths that are untracked (and not
+// ignored).
+func (r *Repo) Untracked(ctx context.Context, paths ...string) ([]string, error) {
+	out, err := r.run(ctx, append([]string{"ls-files", "--others", "--exclude-standard", "-z", "--"}, paths...)...)
+	if err != nil {
+		return nil, err
+	}
+	var us []string
+	for _, p := range strings.Split(out, "\x00") {
+		if p != "" {
+			us = append(us, p)
+		}
+	}
+	return us, nil
+}
+
+// Clean deletes the given untracked paths.
+func (r *Repo) Clean(ctx context.Context, paths ...string) error {
+	_, err := r.run(ctx, append([]string{"clean", "--force", "--quiet", "--"}, paths...)...)
+	return err
+}
+
+// Diff returns the difference of the given paths since HEAD, including
+// those that are untracked.
 func (r *Repo) Diff(ctx context.Context, paths ...string) (string, error) {
-	return r.run(ctx, append([]string{"diff", "HEAD", "--"}, paths...)...)
+	diff, err := r.run(ctx, append([]string{"diff", "HEAD", "--"}, paths...)...)
+	if err != nil {
+		return "", err
+	}
+	untracked, err := r.Untracked(ctx, paths...)
+	if err != nil {
+		return "", err
+	}
+	for _, p := range untracked {
+		// "diff --no-index" exits 1 when the files differ.
+		out, err := r.run(ctx, "diff", "--no-index", "--", "/dev/null", p)
+		var ee *exec.ExitError
+		if err != nil && !(errors.As(err, &ee) && ee.ExitCode() == 1) {
+			return "", err
+		}
+		diff += out
+	}
+	return diff, nil
 }
 
 // Log returns the subjects of the commits in HEAD but not in

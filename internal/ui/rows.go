@@ -45,7 +45,7 @@ type rowSpec struct {
 // key identifies what a row shows, so that a row widget reused for
 // another value resets its input.
 func (r *rowSpec) key() string {
-	return fmt.Sprintf("%d:%s", r.kind, r.path)
+	return fmt.Sprintf("%d:%#v", r.kind, []any(r.path))
 }
 
 func label(f *schema.Field, lang string) string {
