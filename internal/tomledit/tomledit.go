@@ -244,6 +244,12 @@ func (d *Document) applyTableArray(p []string, f *schema.Field, cur any, has boo
 	if !ok {
 		return fmt.Errorf("value must be []schema.Values, not %T", v)
 	}
+	// at[j] is the index in the document of the element to update with
+	// list[j], or -1 for a new element.
+	at := make([]int, len(list))
+	for j := range at {
+		at[j] = -1
+	}
 	n := 0
 	if has {
 		arr, ok := cur.([]any)
@@ -255,8 +261,11 @@ func (d *Document) applyTableArray(p []string, f *schema.Field, cur any, has boo
 		if err != nil {
 			return err
 		}
-		n = len(arr) - d.deleteRemoved(p, old.([]schema.Values), list)
+		n = len(arr) - d.deleteRemoved(p, old.([]schema.Values), list, at)
 	}
+	// An empty [[header]] made below, to be filled by the first new
+	// element.
+	header := false
 	if n == 0 && len(list) > 0 {
 		if d.d.Has(p) {
 			return errors.New("is an empty array in the document; delete it or add an element by hand first")
@@ -266,52 +275,65 @@ func (d *Document) applyTableArray(p []string, f *schema.Field, cur any, has boo
 		if err := d.appendArrayHeader(p); err != nil {
 			return err
 		}
-		n = 1
+		header = true
 	}
-	for i, el := range list {
-		ep := append(slices.Clone(p), strconv.Itoa(i))
-		if i >= n {
-			if err := d.appendElement(ep, f.Items, el); err != nil {
-				return fmt.Errorf("[%d]: %w", i, err)
+	for j, el := range list {
+		i := at[j]
+		if i < 0 {
+			// The edit package cannot insert an element between others: a
+			// new element goes to the end of the array, whatever its
+			// position in list, so that the elements kept keep their
+			// comments and the keys the configuration does not mention.
+			i = n
+			ep := append(slices.Clone(p), strconv.Itoa(i))
+			if header {
+				header = false
+			} else if err := d.appendElement(ep, f.Items, el); err != nil {
+				return fmt.Errorf("[%d]: %w", j, err)
 			}
+			n++
 		}
-		if err := d.apply(ep, f.Items, el); err != nil {
+		if err := d.apply(append(slices.Clone(p), strconv.Itoa(i)), f.Items, el); err != nil {
 			return err
 		}
-	}
-	for i := n - 1; i >= len(list); i-- {
-		d.d.Delete(append(slices.Clone(p), strconv.Itoa(i)))
 	}
 	return nil
 }
 
 // deleteRemoved deletes the elements of old that have no counterpart in
-// list, and returns how many it deleted. Elements equal in both (a longest
-// common subsequence) are kept; between two of them, the old and new
-// elements are paired in order, so that an edited element is updated in
-// place (keeping its comments and the keys the configuration does not
-// mention) and only the extra old elements are deleted. Removing an
-// element, say a past event, then deletes exactly that element instead of
-// rewriting all the ones after it. The elements kept are updated by index
-// afterwards.
+// list, sets at[j] to the index, after the deletion, of the element of old
+// that list[j] updates, and returns how many it deleted. Elements equal in
+// both (a longest common subsequence) are counterparts; between two of
+// them, the old and new elements are paired by pairGap, so that an edited
+// element is updated in place (keeping its comments and the keys the
+// configuration does not mention) and only the extra old elements are
+// deleted. Removing an element, say a past event, then deletes exactly that
+// element.
 //
 // Comments directly above the first element (often the explanation of the
 // whole array) are moved to the new first element. If no element is left,
 // they are lost.
-func (d *Document) deleteRemoved(p []string, old, list []schema.Values) int {
-	keep := align(old, list)
+func (d *Document) deleteRemoved(p []string, old, list []schema.Values, at []int) int {
+	pair := align(old, list)
 	first := append(slices.Clone(p), "0")
 	comment, hasComment := d.d.Comment(first)
 	deleted := 0
 	for i := len(old) - 1; i >= 0; i-- {
-		if keep[i] {
+		if pair[i] >= 0 {
 			continue
 		}
 		if d.d.Delete(append(slices.Clone(p), strconv.Itoa(i))) {
 			deleted++
 		}
 	}
-	if hasComment && comment != "" && len(keep) > 0 && !keep[0] && deleted < len(old) {
+	k := 0
+	for _, j := range pair {
+		if j >= 0 {
+			at[j] = k
+			k++
+		}
+	}
+	if hasComment && comment != "" && len(pair) > 0 && pair[0] < 0 && deleted < len(old) {
 		if c, ok := d.d.Comment(first); !ok || c == "" {
 			// Losing the comment is better than failing the whole update.
 			_ = d.d.SetComment(first, comment)
@@ -320,26 +342,29 @@ func (d *Document) deleteRemoved(p []string, old, list []schema.Values) int {
 	return deleted
 }
 
-// align reports, for each element of a, whether it has a counterpart in b:
-// either an equal element of a longest common subsequence, or, between two
-// such elements, the element paired by pairGap.
-func align(a, b []schema.Values) []bool {
-	keep := make([]bool, len(a))
+// align returns, for each element of a, the index of its counterpart in b,
+// or -1: either an equal element of a longest common subsequence, or,
+// between two such elements, the element paired by pairGap.
+func align(a, b []schema.Values) []int {
+	pair := make([]int, len(a))
+	for i := range pair {
+		pair[i] = -1
+	}
 	pi, pj := 0, 0
 	for _, m := range append(lcs(a, b), [2]int{len(a), len(b)}) {
-		pairGap(keep[pi:m[0]], a[pi:m[0]], b[pj:m[1]])
+		pairGap(pair[pi:m[0]], pj, a[pi:m[0]], b[pj:m[1]])
 		if m[0] < len(a) {
-			keep[m[0]] = true
+			pair[m[0]] = m[1]
 		}
 		pi, pj = m[0]+1, m[1]+1
 	}
-	return keep
+	return pair
 }
 
 // pairGap pairs the elements of a and b in order, as many as possible,
-// preferring pairs that share more values, and marks the elements of a
-// that are paired.
-func pairGap(keep []bool, a, b []schema.Values) {
+// preferring pairs that share more values, and sets pair[i] to offset plus
+// the index in b of the element paired with a[i].
+func pairGap(pair []int, offset int, a, b []schema.Values) {
 	n, m := len(a), len(b)
 	if n == 0 || m == 0 {
 		return
@@ -363,7 +388,7 @@ func pairGap(keep []bool, a, b []schema.Values) {
 	for i, j := 0, 0; i < n && j < m; {
 		switch t[i][j] {
 		case t[i+1][j+1] + big + shared(a[i], b[j]):
-			keep[i] = true
+			pair[i] = offset + j
 			i++
 			j++
 		case t[i+1][j]:

@@ -352,3 +352,39 @@ func TestApplyToEmptyArray(t *testing.T) {
 		t.Error("no error")
 	}
 }
+
+func TestApplyInsertAtStart(t *testing.T) {
+	fs := fields(t, newsFields)
+	src := `# A
+[[news]]
+date = 2026-01-01
+title = "a"
+extra = 1
+
+# B
+[[news]]
+date = 2026-01-02
+title = "b"
+extra = 2
+`
+	d, err := Parse([]byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := d.Read(fs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := v["news"].([]schema.Values)
+	l[0]["title"] = "a2"
+	v["news"] = append(news("2026-01-03", "x"), l...)
+	if err := d.Apply(fs, v); err != nil {
+		t.Fatal(err)
+	}
+	// The new element goes to the end: the edit package cannot insert.
+	want := src[:strings.Index(src, `"a"`)] + `"a2"` + src[strings.Index(src, `"a"`)+3:] +
+		"\n[[news]]\ndate = 2026-01-03\ntitle = \"x\"\n"
+	if got := string(d.Bytes()); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
