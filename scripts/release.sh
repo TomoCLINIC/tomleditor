@@ -22,6 +22,21 @@ if [ "$(uname)" != Darwin ]; then
 	exit 2
 fi
 
+# macOS takes at most three numbers for both versions, and CFBundleVersion
+# must grow from one release to the next. A date (the first number is a
+# year) becomes YEAR.MMDD.N, so that 2026.12.14 < 2026.12.14.1 <
+# 2026.12.15 gives 2026.1214.0 < 2026.1214.1 < 2026.1215.0. Other versions
+# are used as they are, with at most three numbers.
+numbers=${version#v}
+short=$(printf '%s' "$numbers" | cut -d. -f1-3)
+bundle=$(printf '%s' "$numbers" | awk -F. '
+	$1 >= 1000 && NF >= 3 { printf "%d.%d.%d", $1, $2 * 100 + $3, (NF > 3 ? $4 : 0); next }
+	NF <= 3 { printf "%s", $0; next }
+	{ exit 1 }') || {
+	echo "a version of four numbers must be a date: $version" >&2
+	exit 2
+}
+
 cd "$(dirname "$0")/.."
 dist=dist
 work=$dist/work
@@ -48,7 +63,7 @@ for target in windows/amd64 windows/arm64 linux/amd64 linux/arm64; do
 	fi
 	build "$os" "$arch" "$dir/tomleditor$exe" tomleditor "$gui"
 	build "$os" "$arch" "$dir/tomleditor-core$exe" tomleditor-core
-	cp LICENSE README.md "$dir/"
+	cp LICENSE README.md assets/LICENSE-TOML-logo.txt "$dir/"
 	if [ "$os" = windows ]; then
 		(cd "$work" && zip -qr "../$name.zip" "$name")
 	else
@@ -73,12 +88,6 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns -o "$app/Contents/Resources/tomleditor.icns" "$iconset"
 
-# macOS takes at most three numbers for both versions. CFBundleVersion must
-# also grow: with four numbers (2026.12.14.1), it joins the first three
-# (20261214.1).
-numbers=${version#v}
-short=$(printf '%s' "$numbers" | cut -d. -f1-3)
-bundle=$(printf '%s' "$numbers" | awk -F. '{ if (NF > 3) printf "%s%s%s.%s", $1, $2, $3, $4; else printf "%s", $0 }')
 cat >"$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -119,10 +128,13 @@ cat >"$app/Contents/Info.plist" <<EOF
 EOF
 plutil -lint "$app/Contents/Info.plist" >/dev/null
 
+# The icon of the app comes from the TOML logo: keep its license with it.
+cp assets/LICENSE-TOML-logo.txt "$app/Contents/Resources/"
+
 # Not notarized: sign ad hoc, so that the bundle is at least consistent.
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict "$app"
-cp LICENSE README.md "$dir/"
+cp LICENSE README.md assets/LICENSE-TOML-logo.txt "$dir/"
 ditto -c -k --keepParent "$dir" "$dist/$name.zip"
 
 rm -rf "$work"
