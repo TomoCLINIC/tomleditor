@@ -128,4 +128,3 @@ func (o *openScreen) Layout(context *guigui.Context, widgetBounds *guigui.Widget
 		Padding:   guigui.Padding{Start: u, End: u},
 	}).LayoutWidgets(context, b, layouter)
 }
-
