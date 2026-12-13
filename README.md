@@ -21,6 +21,22 @@ A schema-driven editor for TOML data files in a local Git repository. Work in pr
 
 TOML ファイルのコメントや並び順は保ったまま、変わった値だけを書き換えます。
 
+## tomleditor（GUI）
+
+```sh
+go run ./cmd/tomleditor ~/path/to/site   # 省略すると前回開いたフォルダ
+```
+
+- 起動すると origin を fetch し、遅れていれば取り込みます（保存していない変更は残したまま rebase）。
+- 左のファイル一覧から選んで編集すると、問題がなければすぐファイルに書き込みます。
+  問題がある値は赤く表示し、直すまで書き込みません。
+- **変更を見る**：保存していない差分。**取り消す**：保存していない変更を捨てる。
+- **保存**：変更したファイルを commit。**公開**：push（拒否されたら取り込んで 1 回だけやり直す）。
+- **プレビュー**：設定の `[preview]` のコマンドを起動し、準備ができたらブラウザで URL を開く。
+- git の認証は今の設定（ssh / credential helper / gh）をそのまま使います。
+  `user.name` / `user.email` がなければ、保存時に入力を求めます。
+- 表示言語は OS の設定に従います（日本語・英語）。`GUIGUI_LOCALES=en` で切り替えられます。
+
 ## tomleditor-core
 
 画面のない CLI です。入出力は JSON です。
