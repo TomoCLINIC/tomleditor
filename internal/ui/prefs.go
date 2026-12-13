@@ -8,38 +8,89 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/pelletier/go-toml/v2"
 )
 
-func lastDirFile() (string, error) {
-	dir, err := os.UserConfigDir()
+// configDir returns the directory of the files of tomleditor:
+// $XDG_CONFIG_HOME/tomleditor, or ~/.config/tomleditor, also on macOS where
+// os.UserConfigDir is ~/Library/Application Support. On Windows, it is
+// %AppData%\tomleditor.
+func configDir() (string, error) {
+	if runtime.GOOS == "windows" {
+		dir, err := os.UserConfigDir()
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(dir, "tomleditor"), nil
+	}
+	if dir := os.Getenv("XDG_CONFIG_HOME"); filepath.IsAbs(dir) {
+		return filepath.Join(dir, "tomleditor"), nil
+	}
+	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "tomleditor", "last-dir"), nil
+	return filepath.Join(home, ".config", "tomleditor"), nil
+}
+
+// prefs is what tomleditor remembers between runs, in state.toml of
+// configDir.
+type prefs struct {
+	// LastDir is the repository opened last time.
+	LastDir string `toml:"last_dir"`
+}
+
+func prefsFile() (string, error) {
+	dir, err := configDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "state.toml"), nil
+}
+
+func loadPrefs() prefs {
+	var p prefs
+	name, err := prefsFile()
+	if err != nil {
+		return p
+	}
+	b, err := os.ReadFile(name)
+	if err != nil {
+		return p
+	}
+	// A broken file is the same as none: it is only a convenience.
+	_ = toml.Unmarshal(b, &p)
+	return p
+}
+
+func savePrefs(p prefs) error {
+	name, err := prefsFile()
+	if err != nil {
+		return err
+	}
+	b, err := toml.Marshal(p)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(name, b, 0o644)
 }
 
 // loadLastDir returns the repository opened last time, or "".
 func loadLastDir() string {
-	name, err := lastDirFile()
-	if err != nil {
-		return ""
-	}
-	b, err := os.ReadFile(name)
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(b))
+	return loadPrefs().LastDir
 }
 
 func saveLastDir(dir string) {
-	name, err := lastDirFile()
-	if err != nil {
+	p := loadPrefs()
+	if p.LastDir == dir {
 		return
 	}
-	if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
-		return
-	}
-	_ = os.WriteFile(name, []byte(dir+"\n"), 0o644)
+	p.LastDir = dir
+	_ = savePrefs(p)
 }
 
 // errNoChooser means that this system has no folder chooser tomleditor
