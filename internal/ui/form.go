@@ -223,11 +223,11 @@ func (r *formRow) configure(context *guigui.Context, s *State, f *app.File, spec
 
 	v, ok := app.Get(f.Values, p)
 	problems := f.ProblemsAt(p)
-	parseErr := s.parseErrs[parseErrKey(f, p)]
+	d, hasDraft := s.draft(f, p)
 	var errMsg string
 	switch {
-	case parseErr != "":
-		errMsg = s.T(string(parseErr))
+	case hasDraft:
+		errMsg = s.T(string(d.err))
 	case len(problems) > 0:
 		errMsg = s.T("problem." + problems[0].Code)
 	}
@@ -289,10 +289,15 @@ func (r *formRow) configure(context *guigui.Context, s *State, f *app.File, spec
 		}
 		ti.SetPlaceholder(placeholder(field, s))
 		if reset {
+			// A draft typed before shows again, for example when coming
+			// back to this file.
+			if hasDraft {
+				text = d.text
+			}
 			r.seeding = true
 			ti.ForceSetValue(text)
 			r.seeding = false
-		} else if parseErr == "" {
+		} else if !hasDraft {
 			ti.SetValue(text)
 		}
 		ti.OnValueChanged(func(context *guigui.Context, text string, committed bool) {
@@ -300,7 +305,7 @@ func (r *formRow) configure(context *guigui.Context, s *State, f *app.File, spec
 				return
 			}
 			value, perr := parseValue(field, text)
-			s.setParseErr(f, p, perr)
+			s.setDraft(f, p, text, perr)
 			if perr != "" {
 				return
 			}

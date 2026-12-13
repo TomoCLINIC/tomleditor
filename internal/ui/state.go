@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"reflect"
 	"slices"
@@ -44,10 +45,10 @@ type State struct {
 	// finishing late does not overwrite a newer status.
 	statusSeq int
 
-	// parseErrs are the inputs whose text cannot be converted to a value,
-	// by parseErrKey. Their values are not set, so nothing may be saved
-	// until they are fixed.
-	parseErrs map[string]parseError
+	// drafts are the inputs whose text cannot be converted to a value, by
+	// draftKey. Their values are not set, so nothing may be saved until
+	// they are fixed.
+	drafts map[string]draft
 	// loads changes whenever the values are read again, so that the inputs
 	// show them instead of what was typed.
 	loads int
@@ -153,26 +154,46 @@ func (s *State) paths() []string {
 	return s.editor.Paths()
 }
 
-func parseErrKey(f *app.File, p app.Path) string {
-	return f.Spec.Path + "\x00" + p.String()
+// draft is the text of an input that cannot be converted to a value.
+type draft struct {
+	file string
+	path app.Path
+	text string
+	err  parseError
 }
 
-func (s *State) setParseErr(f *app.File, p app.Path, perr parseError) {
+// pathKey formats p so that different paths never give the same string,
+// unlike Path.String (a key "a.b" and the keys "a" and "b").
+func pathKey(p app.Path) string {
+	return fmt.Sprintf("%#v", []any(p))
+}
+
+func draftKey(f *app.File, p app.Path) string {
+	return f.Spec.Path + "\x00" + pathKey(p)
+}
+
+func (s *State) draft(f *app.File, p app.Path) (draft, bool) {
+	d, ok := s.drafts[draftKey(f, p)]
+	return d, ok
+}
+
+// setDraft records the text of an input, or forgets it when perr is "".
+func (s *State) setDraft(f *app.File, p app.Path, text string, perr parseError) {
 	if perr == "" {
-		delete(s.parseErrs, parseErrKey(f, p))
+		delete(s.drafts, draftKey(f, p))
 	} else {
-		if s.parseErrs == nil {
-			s.parseErrs = map[string]parseError{}
+		if s.drafts == nil {
+			s.drafts = map[string]draft{}
 		}
-		s.parseErrs[parseErrKey(f, p)] = perr
+		s.drafts[draftKey(f, p)] = draft{file: f.Spec.Path, path: slices.Clone(p), text: text, err: perr}
 	}
 	s.generation++
 }
 
-// resetInputs makes the inputs show the values again, forgetting what was
-// typed and could not be converted.
+// resetInputs makes the inputs show the values again, forgetting the
+// drafts.
 func (s *State) resetInputs() {
-	s.parseErrs = nil
+	s.drafts = nil
 	s.loads++
 	s.generation++
 }
@@ -184,7 +205,7 @@ func (s *State) blocked() bool {
 	if s.editor == nil {
 		return false
 	}
-	if s.editor.Unwritten() || len(s.parseErrs) > 0 {
+	if s.editor.Unwritten() || len(s.drafts) > 0 {
 		return true
 	}
 	for _, f := range s.editor.Files {
@@ -343,9 +364,14 @@ func (s *State) addElement(f *app.File, p app.Path) {
 
 func (s *State) removeElement(f *app.File, p app.Path, i int) {
 	s.editor.RemoveElement(f, p, i)
-	// The elements after it move: what was typed in them would show in
-	// the wrong element.
-	s.resetInputs()
+	// The elements after it move: their drafts would show in the wrong
+	// element. Forget the drafts of this array, and rebind the inputs.
+	for k, d := range s.drafts {
+		if d.file == f.Spec.Path && len(d.path) > len(p) && pathKey(d.path[:len(p)]) == pathKey(p) {
+			delete(s.drafts, k)
+		}
+	}
+	s.loads++
 	s.afterEdit(f)
 }
 
