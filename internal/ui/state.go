@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,6 +40,17 @@ type State struct {
 	editor   *app.Editor
 	selected int
 	status   app.Status
+	// statusSeq numbers the status refreshes, so that an older one
+	// finishing late does not overwrite a newer status.
+	statusSeq int
+
+	// parseErrs are the inputs whose text cannot be converted to a value,
+	// by parseErrKey. Their values are not set, so nothing may be saved
+	// until they are fixed.
+	parseErrs map[string]parseError
+	// loads changes whenever the values are read again, so that the inputs
+	// show them instead of what was typed.
+	loads int
 
 	// busy is the message key of the background work in progress.
 	busy    string
@@ -139,6 +151,48 @@ func (s *State) paths() []string {
 		return nil
 	}
 	return s.editor.Paths()
+}
+
+func parseErrKey(f *app.File, p app.Path) string {
+	return f.Spec.Path + "\x00" + p.String()
+}
+
+func (s *State) setParseErr(f *app.File, p app.Path, perr parseError) {
+	if perr == "" {
+		delete(s.parseErrs, parseErrKey(f, p))
+	} else {
+		if s.parseErrs == nil {
+			s.parseErrs = map[string]parseError{}
+		}
+		s.parseErrs[parseErrKey(f, p)] = perr
+	}
+	s.generation++
+}
+
+// resetInputs makes the inputs show the values again, forgetting what was
+// typed and could not be converted.
+func (s *State) resetInputs() {
+	s.parseErrs = nil
+	s.loads++
+	s.generation++
+}
+
+// blocked reports whether saving, publishing or syncing must wait: some
+// input is not written to its file, or a file that cannot be read has
+// changes.
+func (s *State) blocked() bool {
+	if s.editor == nil {
+		return false
+	}
+	if s.editor.Unwritten() || len(s.parseErrs) > 0 {
+		return true
+	}
+	for _, f := range s.editor.Files {
+		if f.Err != nil && slices.Contains(s.status.Changed, f.Spec.Path) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *State) currentFile() *app.File {
@@ -247,19 +301,29 @@ func (s *State) reload() {
 	if s.selected >= len(s.editor.Files) {
 		s.selected = 0
 	}
+	s.resetInputs()
 	s.refreshStatus()
 }
 
 func (s *State) refreshStatus() {
 	dir, branch, paths := s.dir, s.branch(), s.paths()
+	s.statusSeq++
+	seq := s.statusSeq
 	s.background(func(ctx context.Context) func() {
 		st := app.GetStatus(ctx, dir, branch, paths)
 		return func() {
-			if s.dir == dir {
+			if s.dir == dir && s.statusSeq == seq {
 				s.status = st
 			}
 		}
 	})
+}
+
+// setStatus sets a status got after a save or a publish, discarding the
+// refreshes started before.
+func (s *State) setStatus(st app.Status) {
+	s.statusSeq++
+	s.status = st
 }
 
 // set changes a value, unless it is the same.
@@ -279,6 +343,9 @@ func (s *State) addElement(f *app.File, p app.Path) {
 
 func (s *State) removeElement(f *app.File, p app.Path, i int) {
 	s.editor.RemoveElement(f, p, i)
+	// The elements after it move: what was typed in them would show in
+	// the wrong element.
+	s.resetInputs()
 	s.afterEdit(f)
 }
 
@@ -293,7 +360,7 @@ func (s *State) afterEdit(f *app.File) {
 }
 
 func (s *State) save() {
-	if s.editor.Unwritten() {
+	if s.blocked() {
 		s.setMessage(s.T("save.problems"), true)
 		return
 	}
@@ -307,7 +374,10 @@ func (s *State) save() {
 		ok, err := app.Save(ctx, dir, paths)
 		st := app.GetStatus(ctx, dir, branch, paths)
 		return func() {
-			s.status = st
+			if s.dir != dir {
+				return
+			}
+			s.setStatus(st)
 			switch {
 			case err != nil:
 				s.setError(err)
@@ -337,7 +407,7 @@ func (s *State) setIdentityAndSave(name, email string) {
 }
 
 func (s *State) publish() {
-	if s.editor.Unwritten() || len(s.status.Changed) > 0 {
+	if s.blocked() || len(s.status.Changed) > 0 {
 		s.setMessage(s.T("publish.unsaved"), true)
 		return
 	}
@@ -346,8 +416,17 @@ func (s *State) publish() {
 		res := app.Publish(ctx, dir, branch)
 		st := app.GetStatus(ctx, dir, branch, paths)
 		return func() {
-			s.status = st
+			if s.dir != dir {
+				return
+			}
+			// The files may have changed with a rebase, even when the push
+			// failed afterwards.
+			s.editor.Reload()
+			s.resetInputs()
+			s.setStatus(st)
 			switch {
+			case res.WrongBranch != "":
+				s.setMessage(s.T("sync.wrong_branch", res.WrongBranch, s.branch()), true)
 			case res.Err != nil:
 				s.setError(res.Err)
 			case res.Conflict:
@@ -356,8 +435,6 @@ func (s *State) publish() {
 				s.setMessage(s.T("publish.nothing"), false)
 			default:
 				s.setMessage(s.T("publish.done", res.Pushed), false)
-				// The files may have changed with a rebase.
-				s.editor.Reload()
 			}
 		}
 	})
@@ -422,6 +499,10 @@ func (s *State) togglePreview() {
 		ctx, cancel := context.WithTimeout(ctx, 55*time.Second)
 		defer cancel()
 		err := srv.WaitReady(ctx, url)
+		if err != nil && !errors.Is(err, context.DeadlineExceeded) {
+			// It exited, or the URL is wrong: do not leave it running.
+			srv.Stop()
+		}
 		return func() {
 			if s.preview != srv {
 				return

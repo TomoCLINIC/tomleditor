@@ -148,7 +148,7 @@ func (r *Root) statusLine() string {
 		parts = append(parts, s.T("status.clean"))
 	}
 	line := strings.Join(parts, "  ·  ")
-	if s.editor.Unwritten() {
+	if s.blocked() {
 		line += "\n" + s.T("status.problems")
 	}
 	return line
@@ -304,7 +304,7 @@ func (t *toolbar) Build(context *guigui.Context, adder *guigui.ChildAdder) error
 	}
 	idle := s.busy == "" && s.editor != nil && s.editor.Err == nil
 	changed := len(s.status.Changed) > 0
-	unwritten := idle && s.editor.Unwritten()
+	unwritten := idle && s.blocked()
 
 	t.syncButton.SetText(s.T("sync"))
 	t.syncButton.OnDown(func(context *guigui.Context) { s.sync() })
