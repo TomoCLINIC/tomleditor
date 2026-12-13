@@ -1,0 +1,44 @@
+name: Release
+
+# Publishing a release on GitHub (with a new tag made there, like
+# 2026.12.14 or v1.2.3) builds the archives, with the tag as the version of
+# the programs, and attaches them to the release.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    # The application bundle for macOS needs the tools of macOS; the other
+    # programs are cross-compiled without cgo.
+    runs-on: macos-latest
+    permissions:
+      contents: write # to attach the archives to the release
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Build
+        run: scripts/release.sh "$TAG"
+      - name: Attach the archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/* --clobber
+      - name: Add how to download to the notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          body=$(gh release view "$TAG" --json body --jq .body)
+          case "$body" in
+          *"<!-- tomleditor-download -->"*) exit 0 ;; # already added (rerun)
+          esac
+          { cat .github/release-notes.md; printf '\n%s\n' "$body"; } > "$RUNNER_TEMP/notes.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

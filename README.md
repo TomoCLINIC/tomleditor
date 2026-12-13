@@ -1,4 +1,4 @@
-# tomleditor
+# <img src="assets/icon.png" alt="" width="48" align="top"> tomleditor
 
 [![Test](https://github.com/TomoCLINIC/tomleditor/actions/workflows/test.yaml/badge.svg?branch=main)](https://github.com/TomoCLINIC/tomleditor/actions/workflows/test.yaml)
 
@@ -6,6 +6,11 @@ Git リポジトリの中の TOML データ（Lume の `_data/*.toml` など）�
 commit・push までできるようにするアプリです。**開発中**です。計画は [DRAFT.md](DRAFT.md) を見てください。
 
 A schema-driven editor for TOML data files in a local Git repository. Work in progress.
+
+## ダウンロード
+
+[Releases](https://github.com/TomoCLINIC/tomleditor/releases) から、Mac（Apple シリコンのみ、`macos-arm64.zip`）・Windows・Linux 用のファイルをダウンロードしてください。
+開き方はリリースノートに書いてあります。git が入っている必要があります。
 
 ## 設定ファイル
 
@@ -64,6 +69,14 @@ go run ./cmd/tomleditor-core -C examples/site set _data/news.toml < news.json   
 go test ./...
 ```
 
+## リリース
+
+GitHub の [Releases](https://github.com/TomoCLINIC/tomleditor/releases/new) で新しいタグを作ってリリースを公開すると、
+[Release](.github/workflows/release.yaml) が各 OS 用のファイルを作ってそのリリースに添付し、ダウンロードの手順をリリースノートの先頭に足します。
+タグはそのままプログラムのバージョンになります（`tomleditor -version`）。数字をドットで区切ったもの（`2026.12.14`、`v1.2.3` など）にしてください。
+
+手元で作るには（macOS のみ）`scripts/release.sh 2026.12.14` を実行します（`dist/` にできます）。
+
 ## ライセンス
 
-[Apache-2.0](LICENSE)
+[Apache-2.0](LICENSE)。アイコンは [TOML のロゴ](https://github.com/toml-lang/toml)（MIT）を元にしています（[assets](assets/README.md)）。

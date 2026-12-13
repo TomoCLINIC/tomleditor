@@ -255,7 +255,14 @@ label = { ja = "営業時間", en = "Hours" }
 
 ## 配布
 
-- GitHub Releases に macOS（arm64 / amd64）の .app、Windows（amd64）の実行ファイルを置く。GitHub Actions で作る（Guigui 案なら GoReleaser、Flutter 案なら `flutter build`）
+- GitHub Releases に macOS の .app（Apple シリコン（arm64）のみ）と、Windows・Linux（amd64 / arm64）の実行ファイルを置く
+  - GitHub の画面でリリースを公開する（タグもそこで作る）と、`.github/workflows/release.yaml` が `scripts/release.sh` で作って添付する。
+    cgo を使わないので macOS のランナー 1 台でクロスコンパイルできる（.app を作るのに macOS の道具が要る）
+  - タグがそのままバージョンとしてプログラムに埋め込まれる（`-ldflags -X main.version=...`、`.app` の Info.plist にも）
+  - タグの形式は未定（日付の `2026.12.14` か `v1.2.3` か）。どちらでも動くようにしてある。
+    日付のタグは semver ではないので Go のモジュールのバージョンにはならないが、アプリとして配るだけなので問題ない。
+    逆に `v2026.12.14` は Go からはメジャーバージョン 2026 に見えるので避ける
+  - .app はアドホック署名のみ。初回は「システム設定」→「プライバシーとセキュリティ」の「このまま開く」が要る（リリースノートに書く）
 - **署名が課題**: 署名なしだと macOS の Gatekeeper / Windows の SmartScreen で警告が出て、
   非エンジニアには開けない可能性が高い
   - macOS: Apple Developer Program（年額あり）で Developer ID 署名＋公証（notarization）
@@ -291,7 +298,7 @@ tomleditor/
 3. **M2**: GUI スパイク（Guigui と Flutter ＋ `tomleditor-core`）→ どちらで作るか決める
 4. **M3**: git 連携（起動時の同期、commit、push、競合時の扱い）
 5. **M4**: 実際のサイトのリポジトリに設定ファイルを追加し、公開のトリガーを変えて実データで試す
-6. **M5**: 配布（GoReleaser、署名）と利用者向け手順書
+6. **M5**: 配布（日付のタグで GitHub Releases に公開。署名は未定）と利用者向け手順書
 
 ## 未決事項
 
