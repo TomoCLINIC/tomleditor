@@ -317,11 +317,11 @@ func placeholder(f *schema.Field, s *State) string {
 	}
 	switch f.Type {
 	case schema.Date:
-		return "2026-12-01"
+		return s.T("placeholder.date")
 	case schema.URL:
 		return "https://"
 	case schema.IntegerList:
-		return "1, 3, 5"
+		return s.T("placeholder.integer_list")
 	}
 	return ""
 }
@@ -353,8 +353,11 @@ func (r *formRow) layout(context *guigui.Context) guigui.LinearLayout {
 			Items:     r.labelItems,
 			Gap:       u / 8,
 		}
+		// Inputs line up whatever the level: the label column shrinks as
+		// the indent grows.
+		labelWidth := max(10*u-r.spec.level*u, 4*u)
 		r.items = append(r.items, indent,
-			guigui.LinearLayoutItem{Layout: &labelColumn, Size: guigui.FixedSize(7 * u)})
+			guigui.LinearLayoutItem{Layout: &labelColumn, Size: guigui.FixedSize(labelWidth)})
 		var input guigui.LinearLayoutItem
 		switch r.spec.field.Type {
 		case schema.Bool:
@@ -380,7 +383,15 @@ func (r *formRow) layout(context *guigui.Context) guigui.LinearLayout {
 				},
 			})
 		} else {
-			r.items = append(r.items, input)
+			// Keep the input at its own height when the label column is
+			// taller, with a help text.
+			r.items = append(r.items, guigui.LinearLayoutItem{
+				Size: guigui.FlexibleSize(1),
+				Layout: &guigui.LinearLayout{
+					Direction: guigui.LayoutDirectionVertical,
+					Items:     []guigui.LinearLayoutItem{{Widget: &r.input}, {Size: guigui.FlexibleSize(1)}},
+				},
+			})
 		}
 	}
 	return guigui.LinearLayout{
