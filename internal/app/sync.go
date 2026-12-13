@@ -84,21 +84,26 @@ type SyncResult struct {
 	Err      error
 }
 
+// wrongBranch returns the current branch when it is not branch.
+func wrongBranch(ctx context.Context, r *git.Repo, branch string) (string, error) {
+	cur, err := r.Branch(ctx)
+	switch {
+	case err != nil:
+		return "", err
+	case cur == "":
+		return "(detached HEAD)", nil
+	case cur != branch:
+		return cur, nil
+	}
+	return "", nil
+}
+
 // Sync brings the working tree up to date with origin: it fast-forwards
 // when there are no local commits, and rebases them otherwise.
 func Sync(ctx context.Context, dir, branch string, paths []string) SyncResult {
 	r := &git.Repo{Dir: dir}
 	var res SyncResult
-	cur, err := r.Branch(ctx)
-	if err != nil {
-		res.Err = err
-		return res
-	}
-	if cur != branch {
-		res.WrongBranch = cur
-		if cur == "" {
-			res.WrongBranch = "(detached HEAD)"
-		}
+	if res.WrongBranch, res.Err = wrongBranch(ctx, r, branch); res.WrongBranch != "" || res.Err != nil {
 		return res
 	}
 	if err := r.Fetch(ctx, branch); err != nil {
@@ -153,6 +158,9 @@ func Save(ctx context.Context, dir string, paths []string) (bool, error) {
 
 // PublishResult is what Publish did.
 type PublishResult struct {
+	// WrongBranch is the current branch when it is not the configured one.
+	// Nothing is pushed then.
+	WrongBranch string
 	// Pushed is the number of commits pushed.
 	Pushed int
 	// Conflict means that the local commits conflict with those of origin.
@@ -166,6 +174,9 @@ type PublishResult struct {
 func Publish(ctx context.Context, dir, branch string) PublishResult {
 	r := &git.Repo{Dir: dir}
 	var res PublishResult
+	if res.WrongBranch, res.Err = wrongBranch(ctx, r, branch); res.WrongBranch != "" || res.Err != nil {
+		return res
+	}
 	for attempt := 0; attempt < 2; attempt++ {
 		if err := r.Fetch(ctx, branch); err != nil {
 			res.Err = err
@@ -215,7 +226,21 @@ func Discard(ctx context.Context, dir string, paths []string) error {
 	if len(managed) == 0 {
 		return nil
 	}
-	return r.Restore(ctx, managed...)
+	untracked, err := r.Untracked(ctx, managed...)
+	if err != nil {
+		return err
+	}
+	if len(untracked) > 0 {
+		// Not in HEAD: discarding the changes is deleting the file.
+		if err := r.Clean(ctx, untracked...); err != nil {
+			return err
+		}
+	}
+	tracked := slices.DeleteFunc(managed, func(p string) bool { return slices.Contains(untracked, p) })
+	if len(tracked) == 0 {
+		return nil
+	}
+	return r.Restore(ctx, tracked...)
 }
 
 // Diff returns the changes of the files of the configuration that are not

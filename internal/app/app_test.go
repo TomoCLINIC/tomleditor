@@ -264,4 +264,28 @@ func TestSaveSyncPublish(t *testing.T) {
 	if res := Sync(ctx, a, "main", paths); res.WrongBranch != "other" {
 		t.Errorf("Sync on another branch = %+v", res)
 	}
+	os.WriteFile(filepath.Join(a, "x.txt"), []byte("x"), 0o644)
+	gitCmd(t, a, "add", "x.txt")
+	gitCmd(t, a, "commit", "-q", "-m", "x")
+	if res := Publish(ctx, a, "main"); res.WrongBranch != "other" || res.Pushed != 0 {
+		t.Errorf("Publish on another branch = %+v", res)
+	}
+}
+
+func TestUntracked(t *testing.T) {
+	ctx := context.Background()
+	a, _ := clones(t)
+	paths := []string{"_data/new.toml"}
+	if err := os.WriteFile(filepath.Join(a, "_data", "new.toml"), []byte("x = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if diff, err := Diff(ctx, a, paths); err != nil || !strings.Contains(diff, "+x = 1") {
+		t.Fatalf("Diff = %q, %v", diff, err)
+	}
+	if err := Discard(ctx, a, paths); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(a, "_data", "new.toml")); !os.IsNotExist(err) {
+		t.Errorf("not deleted: %v", err)
+	}
 }
