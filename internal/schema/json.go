@@ -3,7 +3,9 @@ package schema
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,6 +24,9 @@ func DecodeJSON(fields []Field, b []byte) (Values, []Problem, error) {
 	var raw map[string]any
 	if err := dec.Decode(&raw); err != nil {
 		return nil, nil, err
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, nil, errors.New("unexpected data after the JSON object")
 	}
 	var ps []Problem
 	vs := fromJSON(&ps, "", fields, raw)

@@ -84,7 +84,14 @@ func (s *Server) Stop() {
 	if exited, _ := s.Exited(); exited {
 		return
 	}
-	killProcessGroup(s.cmd)
+	killProcessGroup(s.cmd, false)
+	select {
+	case <-s.done:
+		return
+	case <-time.After(5 * time.Second):
+	}
+	// It ignored the request to stop.
+	killProcessGroup(s.cmd, true)
 	select {
 	case <-s.done:
 	case <-time.After(5 * time.Second):

@@ -29,6 +29,20 @@ func TestStartStop(t *testing.T) {
 	}
 }
 
+func TestStopIgnoringTerm(t *testing.T) {
+	s, err := Start(t.TempDir(), []string{"sh", "-c", "trap '' TERM; echo ready; sleep 30"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for !strings.Contains(s.Output(), "ready") {
+		time.Sleep(50 * time.Millisecond)
+	}
+	s.Stop()
+	if exited, _ := s.Exited(); !exited {
+		t.Error("still running after Stop")
+	}
+}
+
 func TestWaitReady(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
