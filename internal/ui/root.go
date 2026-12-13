@@ -45,11 +45,6 @@ func NewRoot(dir string) *Root {
 	return &Root{state: newState(), initialDir: dir}
 }
 
-// Close stops what the application started.
-func (r *Root) Close() {
-	r.state.stopPreview()
-}
-
 func (r *Root) Env(context *guigui.Context, key guigui.EnvKey, source *guigui.EnvSource) (any, bool) {
 	if key == envKeyState {
 		return r.state, true
@@ -78,7 +73,6 @@ func (r *Root) Tick(context *guigui.Context, widgetBounds *guigui.WidgetBounds) 
 		}
 	}
 	s.applyResults()
-	s.checkPreview()
 	return nil
 }
 
@@ -277,7 +271,7 @@ func (c *sidebarContent) Measure(context *guigui.Context, constraints guigui.Con
 	return c.size
 }
 
-// toolbar has the buttons for git and the preview.
+// toolbar has the buttons for git.
 type toolbar struct {
 	guigui.DefaultWidget
 
@@ -286,7 +280,6 @@ type toolbar struct {
 	discardButton basicwidget.Button
 	saveButton    basicwidget.Button
 	publishButton basicwidget.Button
-	previewButton basicwidget.Button
 
 	items []guigui.LinearLayoutItem
 }
@@ -297,7 +290,6 @@ func (t *toolbar) Build(context *guigui.Context, adder *guigui.ChildAdder) error
 	adder.AddWidget(&t.discardButton)
 	adder.AddWidget(&t.saveButton)
 	adder.AddWidget(&t.publishButton)
-	adder.AddWidget(&t.previewButton)
 	s := stateOf(context, t)
 	if s == nil {
 		return nil
@@ -331,13 +323,6 @@ func (t *toolbar) Build(context *guigui.Context, adder *guigui.ChildAdder) error
 	t.publishButton.OnDown(func(context *guigui.Context) { s.publish() })
 	context.SetEnabled(&t.publishButton, idle && s.status.Ahead > 0)
 
-	if s.preview != nil {
-		t.previewButton.SetText(s.T("preview.stop"))
-	} else {
-		t.previewButton.SetText(s.T("preview"))
-	}
-	t.previewButton.OnDown(func(context *guigui.Context) { s.togglePreview() })
-	context.SetEnabled(&t.previewButton, s.editor != nil && s.editor.Config != nil && len(s.editor.Config.Preview.Command) > 0)
 	return nil
 }
 
@@ -352,7 +337,6 @@ func (t *toolbar) layout(context *guigui.Context) guigui.LinearLayout {
 		guigui.LinearLayoutItem{Widget: &t.saveButton},
 		guigui.LinearLayoutItem{Widget: &t.publishButton},
 		guigui.LinearLayoutItem{Size: guigui.FlexibleSize(1)},
-		guigui.LinearLayoutItem{Widget: &t.previewButton},
 	)
 	return guigui.LinearLayout{
 		Direction: guigui.LayoutDirectionHorizontal,

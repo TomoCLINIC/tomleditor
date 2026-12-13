@@ -21,7 +21,6 @@ const ConfigFile = "_tomleditor.toml"
 // Config is the whole configuration file.
 type Config struct {
 	Repository Repository `toml:"repository" json:"repository"`
-	Preview    Preview    `toml:"preview" json:"preview"`
 	Files      []File     `toml:"file" json:"files"`
 }
 
@@ -29,14 +28,6 @@ type Config struct {
 type Repository struct {
 	// Branch is the branch to edit and push. Defaults to "main".
 	Branch string `toml:"branch" json:"branch"`
-}
-
-// Preview describes how to show the site locally.
-type Preview struct {
-	// Command starts a local server, run at the repository root.
-	Command []string `toml:"command" json:"command,omitempty"`
-	// URL is opened in the browser once Command is running.
-	URL string `toml:"url" json:"url,omitempty"`
 }
 
 // File is one editable TOML file, shown as one screen.
@@ -204,9 +195,6 @@ func (c *Config) Validate() error {
 	var errs []error
 	if len(c.Files) == 0 {
 		errs = append(errs, errors.New("no [[file]]"))
-	}
-	if len(c.Preview.Command) == 0 && c.Preview.URL != "" {
-		errs = append(errs, errors.New("preview: url without command"))
 	}
 	paths := map[string]bool{}
 	for i, f := range c.Files {

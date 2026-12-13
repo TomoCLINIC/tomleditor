@@ -59,8 +59,6 @@ var messages = map[string]message{
 	"discard":       {"取り消す", "Discard"},
 	"save":          {"保存", "Save"},
 	"publish":       {"公開", "Publish"},
-	"preview":       {"プレビュー", "Preview"},
-	"preview.stop":  {"プレビューを止める", "Stop preview"},
 	"status.branch": {"ブランチ: %s", "Branch: %s"},
 	"status.unsaved": {
 		"保存していない変更: %d ファイル", "Unsaved changes: %d file(s)"},
@@ -127,12 +125,6 @@ var messages = map[string]message{
 	"placeholder.date":         {"例: 2026-12-01", "e.g. 2026-12-01"},
 	"placeholder.integer_list": {"例: 1, 3, 5", "e.g. 1, 3, 5"},
 	"form.none":                {"（なし）", "(none)"},
-	"preview.started":          {"プレビューを起動しています。ブラウザが開くまでお待ちください", "Starting the preview. The browser opens when it is ready"},
-	"preview.failed":           {"プレビューを起動できませんでした: %s", "Could not start the preview: %s"},
-	"preview.exited":           {"プレビューが終了しました: %s", "The preview stopped: %s"},
-	"preview.opened":           {"ブラウザでプレビューを開きました: %s", "Opened the preview in the browser: %s"},
-	"preview.timeout":          {"プレビューが起動しません。設定のコマンドを確認してください", "The preview does not start. Check the command in the configuration"},
-	"preview.none":             {"設定ファイルにプレビューのコマンドがありません", "The configuration has no preview command"},
 
 	// Parse errors (internal/ui) and problem codes (schema).
 	"parse.integer":         {"整数を入力してください", "Enter an integer"},
