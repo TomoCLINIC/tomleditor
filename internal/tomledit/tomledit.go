@@ -285,22 +285,21 @@ func (d *Document) applyTableArray(p []string, f *schema.Field, cur any, has boo
 	return nil
 }
 
-// deleteRemoved deletes the elements of old that are not in list, and
-// returns how many it deleted. The elements kept are the longest common
-// subsequence of old and list, so that removing an element (say, a past
-// event) deletes exactly that element instead of rewriting all the ones
-// after it. The elements kept are then updated by index, like the others.
+// deleteRemoved deletes the elements of old that have no counterpart in
+// list, and returns how many it deleted. Elements equal in both (a longest
+// common subsequence) are kept; between two of them, the old and new
+// elements are paired in order, so that an edited element is updated in
+// place (keeping its comments and the keys the configuration does not
+// mention) and only the extra old elements are deleted. Removing an
+// element, say a past event, then deletes exactly that element instead of
+// rewriting all the ones after it. The elements kept are updated by index
+// afterwards.
 //
 // Comments directly above the first element (often the explanation of the
 // whole array) are moved to the new first element. If no element is left,
 // they are lost.
 func (d *Document) deleteRemoved(p []string, old, list []schema.Values) int {
-	keep := lcs(old, list)
-	if len(list) > 0 && !slices.Contains(keep, true) {
-		// Nothing in common: update the first element in place rather than
-		// deleting the whole array and starting it again at the end.
-		keep[0] = true
-	}
+	keep := align(old, list)
 	first := append(slices.Clone(p), "0")
 	comment, hasComment := d.d.Comment(first)
 	deleted := 0
@@ -312,7 +311,7 @@ func (d *Document) deleteRemoved(p []string, old, list []schema.Values) int {
 			deleted++
 		}
 	}
-	if hasComment && comment != "" && !keep[0] && deleted < len(old) {
+	if hasComment && comment != "" && len(keep) > 0 && !keep[0] && deleted < len(old) {
 		if c, ok := d.d.Comment(first); !ok || c == "" {
 			// Losing the comment is better than failing the whole update.
 			_ = d.d.SetComment(first, comment)
@@ -321,9 +320,73 @@ func (d *Document) deleteRemoved(p []string, old, list []schema.Values) int {
 	return deleted
 }
 
-// lcs reports, for each element of a, whether it belongs to a longest
-// common subsequence of a and b.
-func lcs(a, b []schema.Values) []bool {
+// align reports, for each element of a, whether it has a counterpart in b:
+// either an equal element of a longest common subsequence, or, between two
+// such elements, the element paired by pairGap.
+func align(a, b []schema.Values) []bool {
+	keep := make([]bool, len(a))
+	pi, pj := 0, 0
+	for _, m := range append(lcs(a, b), [2]int{len(a), len(b)}) {
+		pairGap(keep[pi:m[0]], a[pi:m[0]], b[pj:m[1]])
+		if m[0] < len(a) {
+			keep[m[0]] = true
+		}
+		pi, pj = m[0]+1, m[1]+1
+	}
+	return keep
+}
+
+// pairGap pairs the elements of a and b in order, as many as possible,
+// preferring pairs that share more values, and marks the elements of a
+// that are paired.
+func pairGap(keep []bool, a, b []schema.Values) {
+	n, m := len(a), len(b)
+	if n == 0 || m == 0 {
+		return
+	}
+	// t[i][j] is the best score of a[i:] and b[j:]. A pair counts more than
+	// anything its shared values add, so that as many as possible are
+	// paired.
+	big := 1
+	for _, v := range a {
+		big += len(v)
+	}
+	t := make([][]int, n+1)
+	for i := range t {
+		t[i] = make([]int, m+1)
+	}
+	for i := n - 1; i >= 0; i-- {
+		for j := m - 1; j >= 0; j-- {
+			t[i][j] = max(t[i+1][j], t[i][j+1], t[i+1][j+1]+big+shared(a[i], b[j]))
+		}
+	}
+	for i, j := 0, 0; i < n && j < m; {
+		switch t[i][j] {
+		case t[i+1][j+1] + big + shared(a[i], b[j]):
+			keep[i] = true
+			i++
+			j++
+		case t[i+1][j]:
+			i++
+		default:
+			j++
+		}
+	}
+}
+
+// shared counts the keys with the same value in a and b.
+func shared(a, b schema.Values) int {
+	n := 0
+	for k, v := range a {
+		if w, ok := b[k]; ok && reflect.DeepEqual(v, w) {
+			n++
+		}
+	}
+	return n
+}
+
+// lcs returns the index pairs of a longest common subsequence of a and b.
+func lcs(a, b []schema.Values) [][2]int {
 	n, m := len(a), len(b)
 	t := make([][]int, n+1)
 	for i := range t {
@@ -338,11 +401,11 @@ func lcs(a, b []schema.Values) []bool {
 			}
 		}
 	}
-	keep := make([]bool, n)
+	var pairs [][2]int
 	for i, j := 0, 0; i < n && j < m; {
 		switch {
 		case reflect.DeepEqual(a[i], b[j]):
-			keep[i] = true
+			pairs = append(pairs, [2]int{i, j})
 			i++
 			j++
 		case t[i+1][j] >= t[i][j+1]:
@@ -351,7 +414,7 @@ func lcs(a, b []schema.Values) []bool {
 			j++
 		}
 	}
-	return keep
+	return pairs
 }
 
 // appendElement starts a new element of an array of tables by setting its
