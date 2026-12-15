@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
@@ -21,8 +22,9 @@ const ConfigFile = "_tomleditor.toml"
 // Config is the whole configuration file.
 type Config struct {
 	Repository Repository `toml:"repository" json:"repository"`
-	Toolbar    Toolbar    `toml:"toolbar" json:"toolbar"`
-	Files      []File     `toml:"file" json:"files"`
+	// Buttons replace the standard buttons of the toolbar, if any.
+	Buttons []Button `toml:"button" json:"buttons,omitempty"`
+	Files   []File   `toml:"file" json:"files"`
 }
 
 // Repository describes the Git repository holding the files.
@@ -31,14 +33,57 @@ type Repository struct {
 	Branch string `toml:"branch" json:"branch"`
 }
 
-// Toolbar chooses the optional buttons of the user interface. They are
-// hidden by default, as saving and publishing do not need them.
-type Toolbar struct {
-	// Sync shows the button to take the changes of origin. Opening the
-	// repository and publishing take them in any case.
-	Sync bool `toml:"sync" json:"sync"`
-	// Changes shows the button to see the changes not saved yet.
-	Changes bool `toml:"changes" json:"changes"`
+// Button is a button of the toolbar that runs commands at the root of the
+// repository.
+type Button struct {
+	Label Text `toml:"label" json:"label"`
+	// Run are the commands, each one a program and its arguments. They run
+	// in order, without a shell, until one fails.
+	Run [][]string `toml:"run" json:"run"`
+	// OnError are the commands to clean up with when one of Run fails.
+	OnError [][]string `toml:"on_error" json:"on_error,omitempty"`
+	// Style is "" (normal), "primary" or "danger".
+	Style string `toml:"style" json:"style,omitempty"`
+	// When is when the button can be pressed: "" (always), "changed" (some
+	// files have changes not committed) or "unpublished" (everything is
+	// committed, but not pushed).
+	When string `toml:"when" json:"when,omitempty"`
+	// Confirm is a question to ask before running.
+	Confirm Text `toml:"confirm" json:"confirm,omitempty"`
+	// Output shows what the commands wrote.
+	Output bool `toml:"output" json:"output,omitempty"`
+	// DiscardInputs allows pressing the button while some inputs have
+	// problems, and so are not written to the files. They are discarded.
+	DiscardInputs bool `toml:"discard_inputs" json:"discard_inputs,omitempty"`
+}
+
+// Commits reports whether the button runs git commit.
+func (b *Button) Commits() bool {
+	return slices.ContainsFunc(b.Run, func(args []string) bool {
+		return len(args) > 1 && args[0] == "git" && args[1] == "commit"
+	})
+}
+
+func (b *Button) validate(where string) []error {
+	var errs []error
+	if b.Label.Get("en") == "" {
+		errs = append(errs, fmt.Errorf("%s: label is empty", where))
+	}
+	if len(b.Run) == 0 {
+		errs = append(errs, fmt.Errorf("%s: run is empty", where))
+	}
+	for _, args := range slices.Concat(b.Run, b.OnError) {
+		if len(args) == 0 || args[0] == "" {
+			errs = append(errs, fmt.Errorf("%s: a command is empty", where))
+		}
+	}
+	if !slices.Contains([]string{"", "primary", "danger"}, b.Style) {
+		errs = append(errs, fmt.Errorf("%s: style must be primary or danger, not %q", where, b.Style))
+	}
+	if !slices.Contains([]string{"", "changed", "unpublished"}, b.When) {
+		errs = append(errs, fmt.Errorf("%s: when must be changed or unpublished, not %q", where, b.When))
+	}
+	return errs
 }
 
 // File is one editable TOML file, shown as one screen.
@@ -206,6 +251,9 @@ func (c *Config) Validate() error {
 	var errs []error
 	if len(c.Files) == 0 {
 		errs = append(errs, errors.New("no [[file]]"))
+	}
+	for i := range c.Buttons {
+		errs = append(errs, c.Buttons[i].validate(fmt.Sprintf("button[%d]", i))...)
 	}
 	paths := map[string]bool{}
 	for i, f := range c.Files {

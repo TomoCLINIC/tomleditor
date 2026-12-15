@@ -12,7 +12,6 @@ import (
 	_ "github.com/guigui-gui/guigui/basicwidget/cjkfont"
 
 	"github.com/TomoCLINIC/tomleditor/internal/i18n"
-	"github.com/TomoCLINIC/tomleditor/internal/schema"
 )
 
 // Root is the root widget of tomleditor.
@@ -278,12 +277,12 @@ type toolbar struct {
 
 	syncButton    basicwidget.Button
 	diffButton    basicwidget.Button
-	discardButton basicwidget.Button
 	saveButton    basicwidget.Button
 	publishButton basicwidget.Button
 
-	// shown is which of the optional buttons are shown.
-	shown schema.Toolbar
+	// custom are the buttons of the configuration, shown instead of the
+	// standard ones.
+	custom guigui.WidgetSlice[*basicwidget.Button]
 
 	items []guigui.LinearLayoutItem
 }
@@ -293,14 +292,21 @@ func (t *toolbar) Build(context *guigui.Context, adder *guigui.ChildAdder) error
 	if s == nil {
 		return nil
 	}
-	t.shown = s.toolbarButtons()
-	if t.shown.Sync {
-		adder.AddWidget(&t.syncButton)
+	buttons := s.buttons()
+	t.custom.SetLen(len(buttons))
+	if len(buttons) > 0 {
+		for i, w := range t.custom.All() {
+			b := buttons[i]
+			adder.AddWidget(w)
+			w.SetText(b.Label.Get(s.lang.Code()))
+			styleButton(w, b.Style)
+			w.OnDown(func(context *guigui.Context) { s.press(b) })
+			context.SetEnabled(w, s.canPress(&b))
+		}
+		return nil
 	}
-	if t.shown.Changes {
-		adder.AddWidget(&t.diffButton)
-	}
-	adder.AddWidget(&t.discardButton)
+	adder.AddWidget(&t.syncButton)
+	adder.AddWidget(&t.diffButton)
 	adder.AddWidget(&t.saveButton)
 	adder.AddWidget(&t.publishButton)
 	idle := s.busy == "" && s.editor != nil && s.editor.Err == nil
@@ -315,13 +321,6 @@ func (t *toolbar) Build(context *guigui.Context, adder *guigui.ChildAdder) error
 	t.diffButton.OnDown(func(context *guigui.Context) { s.showDiff() })
 	context.SetEnabled(&t.diffButton, idle && changed)
 
-	t.discardButton.SetText(s.T("discard"))
-	t.discardButton.SetTintColor(basicwidget.DangerTintColor())
-	t.discardButton.OnDown(func(context *guigui.Context) {
-		s.dialog = dialogDiscard
-	})
-	context.SetEnabled(&t.discardButton, idle && (changed || unwritten))
-
 	t.saveButton.SetText(s.T("save"))
 	t.saveButton.SetType(basicwidget.ButtonTypePrimary)
 	t.saveButton.OnDown(func(context *guigui.Context) { s.save() })
@@ -335,17 +334,35 @@ func (t *toolbar) Build(context *guigui.Context, adder *guigui.ChildAdder) error
 	return nil
 }
 
+// styleButton applies the style of a button of the configuration.
+func styleButton(w *basicwidget.Button, style string) {
+	w.SetType(basicwidget.ButtonTypeNormal)
+	w.SetTintColor(nil)
+	switch style {
+	case "primary":
+		w.SetType(basicwidget.ButtonTypePrimary)
+	case "danger":
+		w.SetTintColor(basicwidget.DangerTintColor())
+	}
+}
+
 func (t *toolbar) layout(context *guigui.Context) guigui.LinearLayout {
 	u := basicwidget.UnitSize(context)
 	t.items = slices.Delete(t.items, 0, len(t.items))
-	if t.shown.Sync {
-		t.items = append(t.items, guigui.LinearLayoutItem{Widget: &t.syncButton})
-	}
-	if t.shown.Changes {
-		t.items = append(t.items, guigui.LinearLayoutItem{Widget: &t.diffButton})
+	if t.custom.Len() > 0 {
+		for _, w := range t.custom.All() {
+			t.items = append(t.items, guigui.LinearLayoutItem{Widget: w})
+		}
+		t.items = append(t.items, guigui.LinearLayoutItem{Size: guigui.FlexibleSize(1)})
+		return guigui.LinearLayout{
+			Direction: guigui.LayoutDirectionHorizontal,
+			Items:     t.items,
+			Gap:       u / 4,
+		}
 	}
 	t.items = append(t.items,
-		guigui.LinearLayoutItem{Widget: &t.discardButton},
+		guigui.LinearLayoutItem{Widget: &t.syncButton},
+		guigui.LinearLayoutItem{Widget: &t.diffButton},
 		guigui.LinearLayoutItem{Size: guigui.FixedSize(u / 2)},
 		guigui.LinearLayoutItem{Widget: &t.saveButton},
 		guigui.LinearLayoutItem{Widget: &t.publishButton},

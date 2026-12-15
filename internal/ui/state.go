@@ -60,8 +60,13 @@ type State struct {
 	message string
 	isError bool
 
-	dialog   dialogKind
-	diffText string
+	dialog    dialogKind
+	diffTitle string
+	diffText  string
+	// pressed is the button dialogConfirm asks about.
+	pressed schema.Button
+	// afterIdentity is what to do once dialogIdentity is answered.
+	afterIdentity func()
 
 	results chan func()
 	// generation changes whenever the state changes outside of event
@@ -74,8 +79,8 @@ type dialogKind int
 const (
 	dialogNone dialogKind = iota
 	dialogDiff
-	dialogDiscard
 	dialogIdentity
+	dialogConfirm
 )
 
 func newState() *State {
@@ -270,16 +275,82 @@ func (s *State) cancelOpening() {
 	s.generation++
 }
 
-// toolbarButtons returns the optional buttons to show. When the
-// configuration cannot be read, syncing may be what fixes it.
-func (s *State) toolbarButtons() schema.Toolbar {
-	switch {
-	case s.editor == nil:
-		return schema.Toolbar{}
-	case s.editor.Config == nil:
-		return schema.Toolbar{Sync: true}
+// buttons returns the buttons of the configuration. Without any, the
+// standard ones are shown.
+func (s *State) buttons() []schema.Button {
+	if s.editor == nil || s.editor.Config == nil {
+		return nil
 	}
-	return s.editor.Config.Toolbar
+	return s.editor.Config.Buttons
+}
+
+// canPress reports whether a button of the configuration can be pressed.
+func (s *State) canPress(b *schema.Button) bool {
+	if s.busy != "" || s.editor == nil || s.editor.Err != nil {
+		return false
+	}
+	blocked := s.blocked()
+	if blocked && !b.DiscardInputs {
+		return false
+	}
+	changed := len(s.status.Changed) > 0
+	switch b.When {
+	case "changed":
+		return changed || blocked
+	case "unpublished":
+		return !changed && s.status.Ahead > 0
+	}
+	return true
+}
+
+// press runs a button of the configuration, after asking what it needs.
+func (s *State) press(b schema.Button) {
+	if !s.canPress(&b) {
+		return
+	}
+	s.generation++
+	if len(b.Confirm) > 0 {
+		s.pressed = b
+		s.dialog = dialogConfirm
+		return
+	}
+	s.runButton(b)
+}
+
+func (s *State) runButton(b schema.Button) {
+	s.dialog = dialogNone
+	if s.status.NoIdentity && b.Commits() {
+		s.askIdentity(func() { s.runButton(b) })
+		return
+	}
+	dir, branch, label := s.dir, s.branch(), b.Label.Get(s.lang.Code())
+	s.run("busy.button", func(ctx context.Context) func() {
+		res := app.Run(ctx, dir, branch, b.Run, b.OnError)
+		return func() {
+			if s.dir != dir {
+				return
+			}
+			if res.WrongBranch != "" {
+				s.setMessage(s.T("button.wrong_branch", res.WrongBranch, branch), true)
+				return
+			}
+			// The commands may have changed the files, even when failing.
+			s.reload()
+			if res.Err != nil {
+				s.setError(res.Err)
+				return
+			}
+			if b.Output {
+				s.diffTitle, s.diffText = label, res.Output
+				if strings.TrimSpace(res.Output) == "" {
+					s.diffText = s.T("button.no_output")
+				}
+				s.dialog = dialogDiff
+				return
+			}
+			s.setMessage(s.T("button.done", label), false)
+		}
+	})
 }
 
 func (s *State) sync() {
@@ -318,17 +389,14 @@ func (s *State) showSyncResult(res app.SyncResult) {
 	case res.Conflict:
 		msgs, isError = append(msgs, s.T("sync.conflict")), true
 	case len(res.Dirty) > 0:
-		if s.toolbarButtons().Sync {
-			msgs = append(msgs, s.T("sync.dirty"))
-		} else {
-			msgs = append(msgs, s.T("sync.dirty_publish"))
-		}
+		msgs = append(msgs, s.T("sync.dirty"))
 	case res.Pulled > 0:
 		msgs = append(msgs, s.T("sync.pulled", res.Pulled))
 	default:
 		msgs = append(msgs, s.T("sync.done"))
 	}
-	if res.Ahead > 0 && !res.Conflict {
+	// The message names the standard button; the status line tells it too.
+	if res.Ahead > 0 && !res.Conflict && len(s.buttons()) == 0 {
 		msgs = append(msgs, s.T("sync.ahead", res.Ahead))
 	}
 	if len(res.Others) > 0 {
@@ -417,8 +485,7 @@ func (s *State) save() {
 		return
 	}
 	if s.status.NoIdentity {
-		s.dialog = dialogIdentity
-		s.generation++
+		s.askIdentity(s.save)
 		return
 	}
 	dir, branch, paths := s.dir, s.branch(), s.paths()
@@ -442,7 +509,14 @@ func (s *State) save() {
 	})
 }
 
-func (s *State) setIdentityAndSave(name, email string) {
+// askIdentity asks who is committing, and then calls next.
+func (s *State) askIdentity(next func()) {
+	s.afterIdentity = next
+	s.dialog = dialogIdentity
+	s.generation++
+}
+
+func (s *State) setIdentity(name, email string) {
 	dir := s.dir
 	s.dialog = dialogNone
 	s.run("busy.save", func(ctx context.Context) func() {
@@ -453,7 +527,7 @@ func (s *State) setIdentityAndSave(name, email string) {
 				return
 			}
 			s.status.NoIdentity = false
-			s.save()
+			s.afterIdentity()
 		}
 	})
 }
@@ -492,22 +566,6 @@ func (s *State) publish() {
 	})
 }
 
-func (s *State) discard() {
-	s.dialog = dialogNone
-	dir, paths := s.dir, s.paths()
-	s.run("busy.discard", func(ctx context.Context) func() {
-		err := app.Discard(ctx, dir, paths)
-		return func() {
-			s.reload()
-			if err != nil {
-				s.setError(err)
-				return
-			}
-			s.setMessage(s.T("discard.done"), false)
-		}
-	})
-}
-
 func (s *State) showDiff() {
 	dir, paths := s.dir, s.paths()
 	s.run("busy.diff", func(ctx context.Context) func() {
@@ -520,7 +578,7 @@ func (s *State) showDiff() {
 			if strings.TrimSpace(diff) == "" {
 				diff = s.T("diff.none")
 			}
-			s.diffText = diff
+			s.diffTitle, s.diffText = s.T("diff.title"), diff
 			s.dialog = dialogDiff
 		}
 	})

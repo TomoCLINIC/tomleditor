@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/TomoCLINIC/tomleditor/internal/app"
+	"github.com/TomoCLINIC/tomleditor/internal/schema"
 )
 
 func TestPathKey(t *testing.T) {
@@ -33,5 +34,31 @@ func TestCancelOpening(t *testing.T) {
 	s.cancelOpening()
 	if s.showOpener() || s.openErr != "" || s.dir != "/site" || s.editor != e || s.selected != 2 {
 		t.Errorf("state after canceling = %+v", s)
+	}
+}
+
+func TestCanPress(t *testing.T) {
+	always, changed, unpublished := schema.Button{}, schema.Button{When: "changed"}, schema.Button{When: "unpublished"}
+	discard := schema.Button{When: "changed", DiscardInputs: true}
+	for _, tt := range []struct {
+		name   string
+		status app.Status
+		draft  bool
+		want   [4]bool // always, changed, unpublished, discard
+	}{
+		{"clean", app.Status{}, false, [4]bool{true, false, false, false}},
+		{"changed", app.Status{Changed: []string{"a"}, Ahead: 1}, false, [4]bool{true, true, false, true}},
+		{"unpublished", app.Status{Ahead: 1}, false, [4]bool{true, false, true, false}},
+		{"problem", app.Status{Ahead: 1}, true, [4]bool{false, false, false, true}},
+	} {
+		s := newState()
+		s.editor, s.status = &app.Editor{}, tt.status
+		if tt.draft {
+			s.drafts = map[string]draft{"x": {}}
+		}
+		got := [4]bool{s.canPress(&always), s.canPress(&changed), s.canPress(&unpublished), s.canPress(&discard)}
+		if got != tt.want {
+			t.Errorf("%s: %v, want %v", tt.name, got, tt.want)
+		}
 	}
 }

@@ -83,7 +83,7 @@ func (c *dialogContent) Build(context *guigui.Context, adder *guigui.ChildAdder)
 	switch c.kind {
 	case dialogDiff:
 		adder.AddWidget(&c.diff)
-	case dialogDiscard:
+	case dialogConfirm:
 		adder.AddWidget(&c.body)
 		adder.AddWidget(&c.cancel)
 	case dialogIdentity:
@@ -105,7 +105,7 @@ func (c *dialogContent) Build(context *guigui.Context, adder *guigui.ChildAdder)
 
 	switch c.kind {
 	case dialogDiff:
-		c.title.SetValue(s.T("diff.title"))
+		c.title.SetValue(s.diffTitle)
 		c.diff.SetMultiline(true)
 		c.diff.SetEditable(false)
 		c.diff.SetWrapMode(basicwidget.WrapModeAnywhere)
@@ -120,13 +120,13 @@ func (c *dialogContent) Build(context *guigui.Context, adder *guigui.ChildAdder)
 		c.ok.SetText(s.T("close"))
 		c.ok.SetType(basicwidget.ButtonTypeNormal)
 		c.ok.OnDown(func(context *guigui.Context) { s.dialog = dialogNone })
-	case dialogDiscard:
-		c.title.SetValue(s.T("discard.title"))
-		c.body.SetValue(s.T("discard.body"))
-		c.ok.SetText(s.T("discard"))
-		c.ok.SetType(basicwidget.ButtonTypeNormal)
-		c.ok.SetTintColor(basicwidget.DangerTintColor())
-		c.ok.OnDown(func(context *guigui.Context) { s.discard() })
+	case dialogConfirm:
+		b := s.pressed
+		c.title.SetValue(b.Label.Get(s.lang.Code()))
+		c.body.SetValue(b.Confirm.Get(s.lang.Code()))
+		c.ok.SetText(b.Label.Get(s.lang.Code()))
+		styleButton(&c.ok, b.Style)
+		c.ok.OnDown(func(context *guigui.Context) { s.runButton(b) })
 	case dialogIdentity:
 		c.title.SetValue(s.T("identity.title"))
 		c.body.SetValue(s.T("identity.body"))
@@ -144,7 +144,7 @@ func (c *dialogContent) Build(context *guigui.Context, adder *guigui.ChildAdder)
 				c.email.SetSupportText(s.T("identity.missing"))
 				return
 			}
-			s.setIdentityAndSave(name, email)
+			s.setIdentity(name, email)
 		})
 	}
 	return nil
@@ -184,7 +184,7 @@ func (c *dialogContent) Layout(context *guigui.Context, widgetBounds *guigui.Wid
 	switch c.kind {
 	case dialogDiff:
 		c.items = append(c.items, guigui.LinearLayoutItem{Widget: &c.diff, Size: guigui.FlexibleSize(1)})
-	case dialogDiscard:
+	case dialogConfirm:
 		c.items = append(c.items,
 			guigui.LinearLayoutItem{Widget: &c.body},
 			guigui.LinearLayoutItem{Size: guigui.FlexibleSize(1)})
