@@ -71,8 +71,14 @@ go test ./...
 
 ## リリース
 
-GitHub の [Releases](https://github.com/TomoCLINIC/tomleditor/releases/new) で新しいタグを作ってリリースを公開すると、
-[Release](.github/workflows/release.yaml) が各 OS 用のファイルを作ってそのリリースに添付し、ダウンロードの手順をリリースノートの先頭に足します。
+タグを push すると、[Release](.github/workflows/release.yaml) が各 OS 用のファイルを作り、ダウンロードの手順と変更点を書いたリリースを公開します。
+
+```sh
+git switch main && git pull
+git tag 2026.12.14
+git push origin 2026.12.14
+```
+
 タグはそのままプログラムのバージョンになります（`tomleditor -version`）。数字をドットで区切ったもの（`2026.12.14`、`v1.2.3` など）にしてください。
 
 手元で作るには（macOS のみ）`scripts/release.sh 2026.12.14` を実行します（`dist/` にできます）。

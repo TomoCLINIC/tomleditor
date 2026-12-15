@@ -1,11 +1,14 @@
 name: Release
 
-# Publishing a release on GitHub (with a new tag made there, like
-# 2026.12.14 or v1.2.3) builds the archives, with the tag as the version of
-# the programs, and attaches them to the release.
+# Pushing a tag like 2026.12.14 or v1.2.3 builds the archives, with the tag
+# as the version of the programs, and publishes a release with them. Nothing
+# is published if the tests or the build fail. scripts/release.sh checks the
+# form of the tag strictly.
 on:
-  release:
-    types: [published]
+  push:
+    tags:
+      - "[0-9]*"
+      - "v[0-9]*"
 
 permissions:
   contents: read
@@ -16,9 +19,9 @@ jobs:
     # programs are cross-compiled without cgo.
     runs-on: macos-latest
     permissions:
-      contents: write # to attach the archives to the release
+      contents: write # to publish the release
     env:
-      TAG: ${{ github.event.release.tag_name }}
+      TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -28,17 +31,13 @@ jobs:
       - run: go test ./...
       - name: Build
         run: scripts/release.sh "$TAG"
-      - name: Attach the archives
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" dist/* --clobber
-      - name: Add how to download to the notes
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          body=$(gh release view "$TAG" --json body --jq .body)
-          case "$body" in
-          *"<!-- tomleditor-download -->"*) exit 0 ;; # already added (rerun)
-          esac
-          { cat .github/release-notes.md; printf '\n%s\n' "$body"; } > "$RUNNER_TEMP/notes.md"
-          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          if gh release view "$TAG" >/dev/null 2>&1; then # rerun
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --verify-tag --title "$TAG" \
+              --notes-file .github/release-notes.md --generate-notes
+          fi

@@ -256,7 +256,7 @@ label = { ja = "営業時間", en = "Hours" }
 ## 配布
 
 - GitHub Releases に macOS の .app（Apple シリコン（arm64）のみ）と、Windows・Linux（amd64 / arm64）の実行ファイルを置く
-  - GitHub の画面でリリースを公開する（タグもそこで作る）と、`.github/workflows/release.yaml` が `scripts/release.sh` で作って添付する。
+  - タグを push すると、`.github/workflows/release.yaml` が `scripts/release.sh` で作り、それを添付したリリースを公開する。
     cgo を使わないので macOS のランナー 1 台でクロスコンパイルできる（.app を作るのに macOS の道具が要る）
   - タグがそのままバージョンとしてプログラムに埋め込まれる（`-ldflags -X main.version=...`、`.app` の Info.plist にも）
   - タグの形式は未定（日付の `2026.12.14` か `v1.2.3` か）。どちらでも動くようにしてある。
