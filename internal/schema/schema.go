@@ -21,6 +21,7 @@ const ConfigFile = "_tomleditor.toml"
 // Config is the whole configuration file.
 type Config struct {
 	Repository Repository `toml:"repository" json:"repository"`
+	Toolbar    Toolbar    `toml:"toolbar" json:"toolbar"`
 	Files      []File     `toml:"file" json:"files"`
 }
 
@@ -28,6 +29,16 @@ type Config struct {
 type Repository struct {
 	// Branch is the branch to edit and push. Defaults to "main".
 	Branch string `toml:"branch" json:"branch"`
+}
+
+// Toolbar chooses the optional buttons of the user interface. They are
+// hidden by default, as saving and publishing do not need them.
+type Toolbar struct {
+	// Sync shows the button to take the changes of origin. Opening the
+	// repository and publishing take them in any case.
+	Sync bool `toml:"sync" json:"sync"`
+	// Changes shows the button to see the changes not saved yet.
+	Changes bool `toml:"changes" json:"changes"`
 }
 
 // File is one editable TOML file, shown as one screen.

@@ -35,7 +35,10 @@ type State struct {
 	lang i18n.Lang
 
 	// dir is the repository being edited; "" shows the screen to open one.
-	dir      string
+	dir string
+	// opening shows the screen to open another repository, keeping the
+	// current one to come back to.
+	opening  bool
 	openErr  string
 	editor   *app.Editor
 	selected int
@@ -240,18 +243,43 @@ func (s *State) open(dir string) {
 	}
 	saveLastDir(root)
 	s.dir = root
+	s.opening = false
 	s.editor = nil
 	s.selected = 0
 	s.status = app.Status{}
 	s.sync()
 }
 
-// closeRepository goes back to the screen to open a repository.
-func (s *State) closeRepository() {
-	s.dir = ""
-	s.editor = nil
-	s.message = ""
+// showOpener reports whether to show the screen to open a repository.
+func (s *State) showOpener() bool {
+	return s.dir == "" || s.opening
+}
+
+// startOpening shows the screen to open another repository. The current one
+// stays as it is until another one is opened.
+func (s *State) startOpening() {
+	s.opening = true
+	s.openErr = ""
 	s.generation++
+}
+
+// cancelOpening goes back to the current repository.
+func (s *State) cancelOpening() {
+	s.opening = false
+	s.openErr = ""
+	s.generation++
+}
+
+// toolbarButtons returns the optional buttons to show. When the
+// configuration cannot be read, syncing may be what fixes it.
+func (s *State) toolbarButtons() schema.Toolbar {
+	switch {
+	case s.editor == nil:
+		return schema.Toolbar{}
+	case s.editor.Config == nil:
+		return schema.Toolbar{Sync: true}
+	}
+	return s.editor.Config.Toolbar
 }
 
 func (s *State) sync() {
@@ -290,7 +318,11 @@ func (s *State) showSyncResult(res app.SyncResult) {
 	case res.Conflict:
 		msgs, isError = append(msgs, s.T("sync.conflict")), true
 	case len(res.Dirty) > 0:
-		msgs = append(msgs, s.T("sync.dirty"))
+		if s.toolbarButtons().Sync {
+			msgs = append(msgs, s.T("sync.dirty"))
+		} else {
+			msgs = append(msgs, s.T("sync.dirty_publish"))
+		}
 	case res.Pulled > 0:
 		msgs = append(msgs, s.T("sync.pulled", res.Pulled))
 	default:

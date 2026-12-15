@@ -12,6 +12,7 @@ import (
 	_ "github.com/guigui-gui/guigui/basicwidget/cjkfont"
 
 	"github.com/TomoCLINIC/tomleditor/internal/i18n"
+	"github.com/TomoCLINIC/tomleditor/internal/schema"
 )
 
 // Root is the root widget of tomleditor.
@@ -81,7 +82,7 @@ func (r *Root) Build(context *guigui.Context, adder *guigui.ChildAdder) error {
 	s.lang = i18n.FromTag(context.FirstLocale())
 
 	adder.AddWidget(&r.background)
-	if s.dir == "" {
+	if s.showOpener() {
 		adder.AddWidget(&r.opener)
 		context.SetWindowTitle("tomleditor")
 		return nil
@@ -151,7 +152,7 @@ func (r *Root) statusLine() string {
 func (r *Root) Layout(context *guigui.Context, widgetBounds *guigui.WidgetBounds, layouter *guigui.ChildLayouter) {
 	b := widgetBounds.Bounds()
 	layouter.LayoutWidget(&r.background, b)
-	if r.state.dir == "" {
+	if r.state.showOpener() {
 		layouter.LayoutWidget(&r.opener, b)
 		return
 	}
@@ -246,7 +247,7 @@ func (c *sidebarContent) Build(context *guigui.Context, adder *guigui.ChildAdder
 
 	c.openButton.SetText(s.T("open.other"))
 	c.openButton.OnDown(func(context *guigui.Context) {
-		s.closeRepository()
+		s.startOpening()
 	})
 	context.SetEnabled(&c.openButton, s.busy == "")
 	return nil
@@ -281,19 +282,27 @@ type toolbar struct {
 	saveButton    basicwidget.Button
 	publishButton basicwidget.Button
 
+	// shown is which of the optional buttons are shown.
+	shown schema.Toolbar
+
 	items []guigui.LinearLayoutItem
 }
 
 func (t *toolbar) Build(context *guigui.Context, adder *guigui.ChildAdder) error {
-	adder.AddWidget(&t.syncButton)
-	adder.AddWidget(&t.diffButton)
-	adder.AddWidget(&t.discardButton)
-	adder.AddWidget(&t.saveButton)
-	adder.AddWidget(&t.publishButton)
 	s := stateOf(context, t)
 	if s == nil {
 		return nil
 	}
+	t.shown = s.toolbarButtons()
+	if t.shown.Sync {
+		adder.AddWidget(&t.syncButton)
+	}
+	if t.shown.Changes {
+		adder.AddWidget(&t.diffButton)
+	}
+	adder.AddWidget(&t.discardButton)
+	adder.AddWidget(&t.saveButton)
+	adder.AddWidget(&t.publishButton)
 	idle := s.busy == "" && s.editor != nil && s.editor.Err == nil
 	changed := len(s.status.Changed) > 0
 	unwritten := idle && s.blocked()
@@ -329,9 +338,13 @@ func (t *toolbar) Build(context *guigui.Context, adder *guigui.ChildAdder) error
 func (t *toolbar) layout(context *guigui.Context) guigui.LinearLayout {
 	u := basicwidget.UnitSize(context)
 	t.items = slices.Delete(t.items, 0, len(t.items))
+	if t.shown.Sync {
+		t.items = append(t.items, guigui.LinearLayoutItem{Widget: &t.syncButton})
+	}
+	if t.shown.Changes {
+		t.items = append(t.items, guigui.LinearLayoutItem{Widget: &t.diffButton})
+	}
 	t.items = append(t.items,
-		guigui.LinearLayoutItem{Widget: &t.syncButton},
-		guigui.LinearLayoutItem{Widget: &t.diffButton},
 		guigui.LinearLayoutItem{Widget: &t.discardButton},
 		guigui.LinearLayoutItem{Size: guigui.FixedSize(u / 2)},
 		guigui.LinearLayoutItem{Widget: &t.saveButton},

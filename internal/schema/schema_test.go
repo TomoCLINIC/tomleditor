@@ -16,6 +16,9 @@ func TestLoadExample(t *testing.T) {
 	if c.Repository.Branch != "main" || len(c.Files) != 3 {
 		t.Fatalf("unexpected config: %+v", c)
 	}
+	if c.Toolbar != (Toolbar{Sync: true, Changes: true}) {
+		t.Errorf("toolbar = %+v", c.Toolbar)
+	}
 	typ := c.Files[1].Fields[1].Items[2]
 	want := []Option{
 		{Value: "休業", Label: Text{"en": "Closed"}},
@@ -37,6 +40,9 @@ path = "a.toml"
 `))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if c.Toolbar != (Toolbar{}) {
+		t.Errorf("toolbar = %+v, want no optional button", c.Toolbar)
 	}
 	if c.Repository.Branch != "main" {
 		t.Errorf("branch = %q", c.Repository.Branch)
