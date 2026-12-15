@@ -38,8 +38,8 @@ func TestCancelOpening(t *testing.T) {
 }
 
 func TestCanPress(t *testing.T) {
-	always, changed, unpublished := schema.Button{}, schema.Button{When: "changed"}, schema.Button{When: "unpublished"}
-	discard := schema.Button{When: "changed", DiscardInputs: true}
+	always, changed, unpublished := schema.Action{}, schema.Action{When: "changed"}, schema.Action{When: "unpublished"}
+	discard := schema.Action{When: "changed", DiscardInputs: true}
 	for _, tt := range []struct {
 		name   string
 		status app.Status

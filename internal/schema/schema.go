@@ -22,8 +22,9 @@ const ConfigFile = "_tomleditor.toml"
 // Config is the whole configuration file.
 type Config struct {
 	Repository Repository `toml:"repository" json:"repository"`
-	// Buttons replace the standard buttons of the toolbar, if any.
-	Buttons []Button `toml:"button" json:"buttons,omitempty"`
+	// Actions are what the user can do besides editing. Those of type
+	// "button", if any, replace the standard buttons of the toolbar.
+	Actions []Action `toml:"action" json:"actions,omitempty"`
 	Files   []File   `toml:"file" json:"files"`
 }
 
@@ -33,10 +34,14 @@ type Repository struct {
 	Branch string `toml:"branch" json:"branch"`
 }
 
-// Button is a button of the toolbar that runs commands at the root of the
-// repository.
-type Button struct {
-	Label Text `toml:"label" json:"label"`
+// ActionButton is the type of the actions shown as a button of the toolbar.
+const ActionButton = "button"
+
+// Action runs commands at the root of the repository.
+type Action struct {
+	// Type is how the action is started. Only ActionButton for now.
+	Type  string `toml:"type" json:"type"`
+	Label Text   `toml:"label" json:"label"`
 	// Run are the commands, each one a program and its arguments. They run
 	// in order, without a shell, until one fails.
 	Run [][]string `toml:"run" json:"run"`
@@ -57,31 +62,34 @@ type Button struct {
 	DiscardInputs bool `toml:"discard_inputs" json:"discard_inputs,omitempty"`
 }
 
-// Commits reports whether the button runs git commit.
-func (b *Button) Commits() bool {
-	return slices.ContainsFunc(b.Run, func(args []string) bool {
+// Commits reports whether the action runs git commit.
+func (a *Action) Commits() bool {
+	return slices.ContainsFunc(a.Run, func(args []string) bool {
 		return len(args) > 1 && args[0] == "git" && args[1] == "commit"
 	})
 }
 
-func (b *Button) validate(where string) []error {
+func (a *Action) validate(where string) []error {
 	var errs []error
-	if b.Label.Get("en") == "" {
+	if a.Type != ActionButton {
+		errs = append(errs, fmt.Errorf("%s: type must be %s, not %q", where, ActionButton, a.Type))
+	}
+	if a.Label.Get("en") == "" {
 		errs = append(errs, fmt.Errorf("%s: label is empty", where))
 	}
-	if len(b.Run) == 0 {
+	if len(a.Run) == 0 {
 		errs = append(errs, fmt.Errorf("%s: run is empty", where))
 	}
-	for _, args := range slices.Concat(b.Run, b.OnError) {
+	for _, args := range slices.Concat(a.Run, a.OnError) {
 		if len(args) == 0 || args[0] == "" {
 			errs = append(errs, fmt.Errorf("%s: a command is empty", where))
 		}
 	}
-	if !slices.Contains([]string{"", "primary", "danger"}, b.Style) {
-		errs = append(errs, fmt.Errorf("%s: style must be primary or danger, not %q", where, b.Style))
+	if !slices.Contains([]string{"", "primary", "danger"}, a.Style) {
+		errs = append(errs, fmt.Errorf("%s: style must be primary or danger, not %q", where, a.Style))
 	}
-	if !slices.Contains([]string{"", "changed", "unpublished"}, b.When) {
-		errs = append(errs, fmt.Errorf("%s: when must be changed or unpublished, not %q", where, b.When))
+	if !slices.Contains([]string{"", "changed", "unpublished"}, a.When) {
+		errs = append(errs, fmt.Errorf("%s: when must be changed or unpublished, not %q", where, a.When))
 	}
 	return errs
 }
@@ -252,8 +260,8 @@ func (c *Config) Validate() error {
 	if len(c.Files) == 0 {
 		errs = append(errs, errors.New("no [[file]]"))
 	}
-	for i := range c.Buttons {
-		errs = append(errs, c.Buttons[i].validate(fmt.Sprintf("button[%d]", i))...)
+	for i := range c.Actions {
+		errs = append(errs, c.Actions[i].validate(fmt.Sprintf("action[%d]", i))...)
 	}
 	paths := map[string]bool{}
 	for i, f := range c.Files {

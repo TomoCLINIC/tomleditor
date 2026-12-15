@@ -64,7 +64,7 @@ type State struct {
 	diffTitle string
 	diffText  string
 	// pressed is the button dialogConfirm asks about.
-	pressed schema.Button
+	pressed schema.Action
 	// afterIdentity is what to do once dialogIdentity is answered.
 	afterIdentity func()
 
@@ -277,15 +277,21 @@ func (s *State) cancelOpening() {
 
 // buttons returns the buttons of the configuration. Without any, the
 // standard ones are shown.
-func (s *State) buttons() []schema.Button {
+func (s *State) buttons() []schema.Action {
 	if s.editor == nil || s.editor.Config == nil {
 		return nil
 	}
-	return s.editor.Config.Buttons
+	var bs []schema.Action
+	for _, a := range s.editor.Config.Actions {
+		if a.Type == schema.ActionButton {
+			bs = append(bs, a)
+		}
+	}
+	return bs
 }
 
 // canPress reports whether a button of the configuration can be pressed.
-func (s *State) canPress(b *schema.Button) bool {
+func (s *State) canPress(b *schema.Action) bool {
 	if s.busy != "" || s.editor == nil || s.editor.Err != nil {
 		return false
 	}
@@ -304,7 +310,7 @@ func (s *State) canPress(b *schema.Button) bool {
 }
 
 // press runs a button of the configuration, after asking what it needs.
-func (s *State) press(b schema.Button) {
+func (s *State) press(b schema.Action) {
 	if !s.canPress(&b) {
 		return
 	}
@@ -317,7 +323,7 @@ func (s *State) press(b schema.Button) {
 	s.runButton(b)
 }
 
-func (s *State) runButton(b schema.Button) {
+func (s *State) runButton(b schema.Action) {
 	s.dialog = dialogNone
 	if s.status.NoIdentity && b.Commits() {
 		s.askIdentity(func() { s.runButton(b) })

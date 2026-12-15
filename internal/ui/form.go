@@ -3,10 +3,13 @@ package ui
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"slices"
 
 	"github.com/guigui-gui/guigui"
 	"github.com/guigui-gui/guigui/basicwidget"
+	"github.com/guigui-gui/guigui/basicwidget/basicwidgetdraw"
+	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/TomoCLINIC/tomleditor/internal/app"
 	"github.com/TomoCLINIC/tomleditor/internal/schema"
@@ -79,6 +82,10 @@ func (c *formContent) Build(context *guigui.Context, adder *guigui.ChildAdder) e
 	c.specs = c.specs[:0]
 	if f != nil && f.Values != nil {
 		c.specs = buildRows(f, s.lang.Code())
+		// Nothing to compare with until the status is known.
+		if b, ok := s.status.Committed[f.Spec.Path]; ok {
+			markChanges(c.specs, f.Changes(b), func(n int) string { return s.T("form.removed", n) })
+		}
 	}
 	c.rows.SetLen(len(c.specs))
 	for _, r := range c.rows.All() {
@@ -162,6 +169,26 @@ func (r *formRow) Build(context *guigui.Context, adder *guigui.ChildAdder) error
 		}
 	}
 	return nil
+}
+
+func (r *formRow) WriteStateKey(context *guigui.Context, w *guigui.StateKeyWriter) {
+	w.WriteBool(r.spec != nil && r.spec.changed)
+}
+
+// Draw marks a row that is not saved yet with a color and a bar.
+func (r *formRow) Draw(context *guigui.Context, widgetBounds *guigui.WidgetBounds, dst *ebiten.Image) {
+	if r.spec == nil || !r.spec.changed {
+		return
+	}
+	u := basicwidget.UnitSize(context)
+	b := widgetBounds.Bounds()
+	b.Min.X += max(r.spec.level*u-u/4, 0)
+	tint := color.NRGBAModel.Convert(basicwidget.WarningTintColor()).(color.NRGBA)
+	back := tint
+	back.A = 0x38
+	basicwidgetdraw.DrawRoundedRect(context, dst, b, back, u/8)
+	b.Max.X = b.Min.X + u/6
+	basicwidgetdraw.DrawRoundedRect(context, dst, b, tint, u/12)
 }
 
 // configure is called by formContent's Build, before r's own Build.

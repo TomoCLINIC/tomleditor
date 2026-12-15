@@ -314,7 +314,7 @@ func (d *Document) applyTableArray(p []string, f *schema.Field, cur any, has boo
 // whole array) are moved to the new first element. If no element is left,
 // they are lost.
 func (d *Document) deleteRemoved(p []string, old, list []schema.Values, at []int) int {
-	pair := align(old, list)
+	pair := Align(old, list)
 	first := append(slices.Clone(p), "0")
 	comment, hasComment := d.d.Comment(first)
 	deleted := 0
@@ -342,10 +342,10 @@ func (d *Document) deleteRemoved(p []string, old, list []schema.Values, at []int
 	return deleted
 }
 
-// align returns, for each element of a, the index of its counterpart in b,
+// Align returns, for each element of a, the index of its counterpart in b,
 // or -1: either an equal element of a longest common subsequence, or,
 // between two such elements, the element paired by pairGap.
-func align(a, b []schema.Values) []int {
+func Align(a, b []schema.Values) []int {
 	pair := make([]int, len(a))
 	for i := range pair {
 		pair[i] = -1

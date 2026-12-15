@@ -16,13 +16,13 @@ func TestLoadExample(t *testing.T) {
 	if c.Repository.Branch != "main" || len(c.Files) != 3 {
 		t.Fatalf("unexpected config: %+v", c)
 	}
-	if len(c.Buttons) != 5 {
-		t.Fatalf("buttons = %+v", c.Buttons)
+	if len(c.Actions) != 5 {
+		t.Fatalf("buttons = %+v", c.Actions)
 	}
-	if b := c.Buttons[3]; !b.Commits() || b.When != "changed" || b.Label.Get("ja") != "保存" {
+	if b := c.Actions[3]; !b.Commits() || b.When != "changed" || b.Label.Get("ja") != "保存" {
 		t.Errorf("button = %+v", b)
 	}
-	if c.Buttons[4].Commits() {
+	if c.Actions[4].Commits() {
 		t.Error("the publish button commits")
 	}
 	typ := c.Files[1].Fields[1].Items[2]
@@ -47,8 +47,8 @@ path = "a.toml"
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Buttons) != 0 {
-		t.Errorf("buttons = %+v", c.Buttons)
+	if len(c.Actions) != 0 {
+		t.Errorf("buttons = %+v", c.Actions)
 	}
 	if c.Repository.Branch != "main" {
 		t.Errorf("branch = %q", c.Repository.Branch)
@@ -63,11 +63,12 @@ func TestParseErrors(t *testing.T) {
 		name, src, want string
 	}{
 		{"no file", `[repository]`, "no [[file]]"},
-		{"button without label", "[[button]]\nrun = [[\"git\"]]\n", "button[0]: label is empty"},
-		{"button without run", "[[button]]\nlabel = { en = \"x\" }\n", "button[0]: run is empty"},
-		{"button with an empty command", "[[button]]\nlabel = { en = \"x\" }\nrun = [[]]\n", "button[0]: a command is empty"},
-		{"button style", "[[button]]\nlabel = { en = \"x\" }\nrun = [[\"git\"]]\nstyle = \"red\"\n", "style must be"},
-		{"button when", "[[button]]\nlabel = { en = \"x\" }\nrun = [[\"git\"]]\nwhen = \"never\"\n", "when must be"},
+		{"action without type", "[[action]]\nlabel = { en = \"x\" }\nrun = [[\"git\"]]\n", "action[0]: type must be button"},
+		{"button without label", "[[action]]\ntype = \"button\"\nrun = [[\"git\"]]\n", "action[0]: label is empty"},
+		{"button without run", "[[action]]\ntype = \"button\"\nlabel = { en = \"x\" }\n", "action[0]: run is empty"},
+		{"button with an empty command", "[[action]]\ntype = \"button\"\nlabel = { en = \"x\" }\nrun = [[]]\n", "action[0]: a command is empty"},
+		{"button style", "[[action]]\ntype = \"button\"\nlabel = { en = \"x\" }\nrun = [[\"git\"]]\nstyle = \"red\"\n", "style must be"},
+		{"button when", "[[action]]\ntype = \"button\"\nlabel = { en = \"x\" }\nrun = [[\"git\"]]\nwhen = \"never\"\n", "when must be"},
 		{"typo", "[[file]]\npath = \"a.toml\"\nlable = 1\n", "lable"},
 		{"outside", "[[file]]\npath = \"../a.toml\"\n[[file.field]]\nkey = \"k\"\ntype = \"string\"\n", "inside the repository"},
 		{"twice", "[[file]]\npath = \"a.toml\"\n[[file.field]]\nkey = \"k\"\ntype = \"string\"\n[[file]]\npath = \"a.toml\"\n[[file.field]]\nkey = \"k\"\ntype = \"string\"\n", "appears twice"},

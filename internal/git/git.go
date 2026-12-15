@@ -112,6 +112,12 @@ func (r *Repo) Changed(ctx context.Context) ([]string, error) {
 	return paths, nil
 }
 
+// Committed returns the content of a file in HEAD, with the line endings of
+// the working tree.
+func (r *Repo) Committed(ctx context.Context, path string) (string, error) {
+	return r.run(ctx, "cat-file", "--filters", "HEAD:"+path)
+}
+
 // Fetch fetches the branch from origin.
 func (r *Repo) Fetch(ctx context.Context, branch string) error {
 	_, err := r.run(ctx, "fetch", "--quiet", "origin", branch)

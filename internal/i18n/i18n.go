@@ -60,7 +60,7 @@ var messages = map[string]message{
 	"publish":       {"公開", "Publish"},
 	"status.branch": {"ブランチ: %s", "Branch: %s"},
 	"status.unsaved": {
-		"保存していない変更: %d ファイル", "Unsaved changes: %d file(s)"},
+		"保存していない変更: %d ファイル（色の付いた項目）", "Unsaved changes: %d file(s) (colored items)"},
 	"status.unpublished": {"公開していない保存: %d 件", "Unpublished saves: %d"},
 	"status.clean":       {"すべて公開済み", "Everything is published"},
 	"status.problems":    {"入力に問題があるため、ファイルに書き込んでいない値があります", "Some values are not written to the files because of problems"},
@@ -123,6 +123,7 @@ var messages = map[string]message{
 	"form.remove":              {"削除", "Remove"},
 	"placeholder.date":         {"例: 2026-12-01", "e.g. 2026-12-01"},
 	"placeholder.integer_list": {"例: 1, 3, 5", "e.g. 1, 3, 5"},
+	"form.removed":             {"（%d 件削除）", " (%d removed)"},
 	"form.none":                {"（なし）", "(none)"},
 
 	// Parse errors (internal/ui) and problem codes (schema).

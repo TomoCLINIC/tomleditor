@@ -227,6 +227,9 @@ func (c *sidebarContent) Build(context *guigui.Context, adder *guigui.ChildAdder
 			if text == "" {
 				text = f.Spec.Path
 			}
+			if slices.Contains(s.status.Changed, f.Spec.Path) {
+				text = "● " + text
+			}
 			if f.Err != nil || len(f.Problems) > 0 {
 				text = "⚠ " + text
 			}

@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -25,7 +27,10 @@ type Status struct {
 	// NoIdentity means that user.name or user.email is not set, so
 	// committing would fail.
 	NoIdentity bool
-	Err        error
+	// Committed is the content of each file of the configuration in the
+	// last commit, nil when it is not there.
+	Committed map[string][]byte
+	Err       error
 }
 
 // GetStatus returns the status of the working tree in dir. paths are the
@@ -44,6 +49,19 @@ func GetStatus(ctx context.Context, dir, branch string, paths []string) Status {
 		return s
 	}
 	s.Changed, _ = split(changed, paths)
+	s.Committed = map[string][]byte{}
+	for _, p := range paths {
+		if slices.Contains(s.Changed, p) {
+			if b, err := r.Committed(ctx, p); err == nil {
+				s.Committed[p] = []byte(b)
+			} else {
+				s.Committed[p] = nil
+			}
+		} else if b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(p))); err == nil {
+			// Not changed: the file is the same as in the commit.
+			s.Committed[p] = b
+		}
+	}
 	// Without origin/<branch> (never fetched), there is nothing to compare.
 	s.Ahead, _, _ = r.AheadBehind(ctx, branch)
 	return s

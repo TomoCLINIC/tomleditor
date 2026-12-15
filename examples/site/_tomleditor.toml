@@ -8,18 +8,21 @@ branch = "main"
 # 画面の上のボタン（1 つも書かなければ標準のボタンを表示する）
 #   run のコマンドをリポジトリのルートで順に実行し、失敗したら止まる
 # ------------------------------------------------------------
-[[button]]
+[[action]]
+type = "button"
 label = { ja = "同期", en = "Sync" }
 run = [["git", "pull", "--rebase", "origin", "main"]]
 on_error = [["git", "rebase", "--abort"]]  # 競合したら元に戻す
 
-[[button]]
+[[action]]
+type = "button"
 label = { ja = "変更を見る", en = "Changes" }
 run = [["git", "diff", "HEAD", "--", "_data"]]
 when = "changed"
 output = true
 
-[[button]]
+[[action]]
+type = "button"
 label = { ja = "取り消す", en = "Discard" }
 run = [["git", "checkout", "HEAD", "--", "_data"]]
 when = "changed"
@@ -27,13 +30,15 @@ style = "danger"
 confirm = { ja = "保存していない変更を取り消しますか？ 入力した内容は元に戻せません。", en = "Discard the unsaved changes? What you entered cannot be recovered." }
 discard_inputs = true
 
-[[button]]
+[[action]]
+type = "button"
 label = { ja = "保存", en = "Save" }
 run = [["git", "commit", "-m", "Update data", "--", "_data"]]
 when = "changed"
 style = "primary"
 
-[[button]]
+[[action]]
+type = "button"
 label = { ja = "公開", en = "Publish" }
 run = [
   ["git", "pull", "--rebase", "--autostash", "origin", "main"],
