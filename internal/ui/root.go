@@ -227,9 +227,6 @@ func (c *sidebarContent) Build(context *guigui.Context, adder *guigui.ChildAdder
 			if text == "" {
 				text = f.Spec.Path
 			}
-			if slices.Contains(s.status.Changed, f.Spec.Path) {
-				text = "● " + text
-			}
 			if f.Err != nil || len(f.Problems) > 0 {
 				text = "⚠ " + text
 			}
@@ -283,8 +280,8 @@ type toolbar struct {
 	saveButton    basicwidget.Button
 	publishButton basicwidget.Button
 
-	// custom are the buttons of the configuration, shown instead of the
-	// standard ones.
+	// custom are the buttons of the configuration, shown after the standard
+	// ones.
 	custom guigui.WidgetSlice[*basicwidget.Button]
 
 	items []guigui.LinearLayoutItem
@@ -293,19 +290,6 @@ type toolbar struct {
 func (t *toolbar) Build(context *guigui.Context, adder *guigui.ChildAdder) error {
 	s := stateOf(context, t)
 	if s == nil {
-		return nil
-	}
-	buttons := s.buttons()
-	t.custom.SetLen(len(buttons))
-	if len(buttons) > 0 {
-		for i, w := range t.custom.All() {
-			b := buttons[i]
-			adder.AddWidget(w)
-			w.SetText(b.Label.Get(s.lang.Code()))
-			styleButton(w, b.Style)
-			w.OnDown(func(context *guigui.Context) { s.press(b) })
-			context.SetEnabled(w, s.canPress(&b))
-		}
 		return nil
 	}
 	adder.AddWidget(&t.syncButton)
@@ -334,6 +318,16 @@ func (t *toolbar) Build(context *guigui.Context, adder *guigui.ChildAdder) error
 	t.publishButton.OnDown(func(context *guigui.Context) { s.publish() })
 	context.SetEnabled(&t.publishButton, idle && s.status.Ahead > 0)
 
+	buttons := s.buttons()
+	t.custom.SetLen(len(buttons))
+	for i, w := range t.custom.All() {
+		b := buttons[i]
+		adder.AddWidget(w)
+		w.SetText(b.Label.Get(s.lang.Code()))
+		styleButton(w, b.Style)
+		w.OnDown(func(context *guigui.Context) { s.press(b) })
+		context.SetEnabled(w, s.canPress(&b))
+	}
 	return nil
 }
 
@@ -352,25 +346,20 @@ func styleButton(w *basicwidget.Button, style string) {
 func (t *toolbar) layout(context *guigui.Context) guigui.LinearLayout {
 	u := basicwidget.UnitSize(context)
 	t.items = slices.Delete(t.items, 0, len(t.items))
-	if t.custom.Len() > 0 {
-		for _, w := range t.custom.All() {
-			t.items = append(t.items, guigui.LinearLayoutItem{Widget: w})
-		}
-		t.items = append(t.items, guigui.LinearLayoutItem{Size: guigui.FlexibleSize(1)})
-		return guigui.LinearLayout{
-			Direction: guigui.LayoutDirectionHorizontal,
-			Items:     t.items,
-			Gap:       u / 4,
-		}
-	}
 	t.items = append(t.items,
 		guigui.LinearLayoutItem{Widget: &t.syncButton},
 		guigui.LinearLayoutItem{Widget: &t.diffButton},
 		guigui.LinearLayoutItem{Size: guigui.FixedSize(u / 2)},
 		guigui.LinearLayoutItem{Widget: &t.saveButton},
 		guigui.LinearLayoutItem{Widget: &t.publishButton},
-		guigui.LinearLayoutItem{Size: guigui.FlexibleSize(1)},
 	)
+	if t.custom.Len() > 0 {
+		t.items = append(t.items, guigui.LinearLayoutItem{Size: guigui.FixedSize(u / 2)})
+		for _, w := range t.custom.All() {
+			t.items = append(t.items, guigui.LinearLayoutItem{Widget: w})
+		}
+	}
+	t.items = append(t.items, guigui.LinearLayoutItem{Size: guigui.FlexibleSize(1)})
 	return guigui.LinearLayout{
 		Direction: guigui.LayoutDirectionHorizontal,
 		Items:     t.items,

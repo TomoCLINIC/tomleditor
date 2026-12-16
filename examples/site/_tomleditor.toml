@@ -5,22 +5,9 @@
 branch = "main"
 
 # ------------------------------------------------------------
-# 画面の上のボタン（1 つも書かなければ標準のボタンを表示する）
+# 標準のボタン（同期・変更を見る・保存・公開）の右に足すボタン
 #   run のコマンドをリポジトリのルートで順に実行し、失敗したら止まる
 # ------------------------------------------------------------
-[[action]]
-type = "button"
-label = { ja = "同期", en = "Sync" }
-run = [["git", "pull", "--rebase", "origin", "main"]]
-on_error = [["git", "rebase", "--abort"]]  # 競合したら元に戻す
-
-[[action]]
-type = "button"
-label = { ja = "変更を見る", en = "Changes" }
-run = [["git", "diff", "HEAD", "--", "_data"]]
-when = "changed"
-output = true
-
 [[action]]
 type = "button"
 label = { ja = "取り消す", en = "Discard" }
@@ -29,24 +16,6 @@ when = "changed"
 style = "danger"
 confirm = { ja = "保存していない変更を取り消しますか？ 入力した内容は元に戻せません。", en = "Discard the unsaved changes? What you entered cannot be recovered." }
 discard_inputs = true
-
-[[action]]
-type = "button"
-label = { ja = "保存", en = "Save" }
-run = [["git", "commit", "-m", "Update data", "--", "_data"]]
-when = "changed"
-style = "primary"
-
-[[action]]
-type = "button"
-label = { ja = "公開", en = "Publish" }
-run = [
-  ["git", "pull", "--rebase", "--autostash", "origin", "main"],
-  ["git", "push", "origin", "HEAD:main"],
-]
-on_error = [["git", "rebase", "--abort"]]
-when = "unpublished"
-style = "primary"
 
 # ------------------------------------------------------------
 # お知らせ

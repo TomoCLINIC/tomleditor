@@ -23,7 +23,7 @@ const ConfigFile = "_tomleditor.toml"
 type Config struct {
 	Repository Repository `toml:"repository" json:"repository"`
 	// Actions are what the user can do besides editing. Those of type
-	// "button", if any, replace the standard buttons of the toolbar.
+	// "button", if any, are added after the standard buttons of the toolbar.
 	Actions []Action `toml:"action" json:"actions,omitempty"`
 	Files   []File   `toml:"file" json:"files"`
 }

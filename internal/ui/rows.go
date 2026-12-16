@@ -40,26 +40,6 @@ type rowSpec struct {
 	path app.Path
 	// index is the element of a rowElement.
 	index int
-	// changed marks a value or an element that is not saved yet, or an
-	// array with removed elements.
-	changed bool
-}
-
-// markChanges sets changed of rows, and tells in the heading of an array how
-// many elements were removed.
-func markChanges(rows []rowSpec, c *app.Changes, removed func(n int) string) {
-	for i := range rows {
-		r := &rows[i]
-		switch r.kind {
-		case rowValue, rowElement:
-			r.changed = c.Changed(r.path)
-		case rowHeading:
-			if n := c.Removed(r.path); n > 0 {
-				r.changed = true
-				r.label += removed(n)
-			}
-		}
-	}
 }
 
 // key identifies what a row shows, so that a row widget reused for

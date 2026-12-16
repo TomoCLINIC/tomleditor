@@ -16,14 +16,14 @@ func TestLoadExample(t *testing.T) {
 	if c.Repository.Branch != "main" || len(c.Files) != 3 {
 		t.Fatalf("unexpected config: %+v", c)
 	}
-	if len(c.Actions) != 5 {
+	if len(c.Actions) != 1 {
 		t.Fatalf("buttons = %+v", c.Actions)
 	}
-	if b := c.Actions[3]; !b.Commits() || b.When != "changed" || b.Label.Get("ja") != "保存" {
+	if b := c.Actions[0]; b.Commits() || b.When != "changed" || b.Label.Get("ja") != "取り消す" {
 		t.Errorf("button = %+v", b)
 	}
-	if c.Actions[4].Commits() {
-		t.Error("the publish button commits")
+	if b := (Action{Run: [][]string{{"git", "commit", "-m", "x"}}}); !b.Commits() {
+		t.Error("git commit does not commit")
 	}
 	typ := c.Files[1].Fields[1].Items[2]
 	want := []Option{

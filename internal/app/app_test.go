@@ -297,7 +297,15 @@ func TestRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	discard, save, publish := c.Actions[2], c.Actions[3], c.Actions[4]
+	discard := c.Actions[0]
+	save := schema.Action{Run: [][]string{{"git", "commit", "-m", "Update data", "--", "_data"}}}
+	publish := schema.Action{
+		Run: [][]string{
+			{"git", "pull", "--rebase", "--autostash", "origin", "main"},
+			{"git", "push", "origin", "HEAD:main"},
+		},
+		OnError: [][]string{{"git", "rebase", "--abort"}},
+	}
 	run := func(dir string, b schema.Action) RunResult { return Run(ctx, dir, "main", b.Run, b.OnError) }
 	edit := func(dir, tel string) {
 		e := Open(dir)
@@ -339,62 +347,5 @@ func TestRun(t *testing.T) {
 	gitCmd(t, b, "switch", "-q", "-c", "other")
 	if res := Run(ctx, b, "main", [][]string{{"git", "tag", "x"}}, nil); res.WrongBranch != "other" || gitCmd(t, b, "tag") != "" {
 		t.Errorf("Run on another branch = %+v", res)
-	}
-}
-
-func TestChanges(t *testing.T) {
-	ctx := context.Background()
-	a, _ := clones(t)
-	e := Open(a)
-	news, info := e.Files[0], e.Files[2]
-	p := Path{"news"}
-	changes := func(f *File) *Changes {
-		s := GetStatus(ctx, a, "main", e.Paths())
-		b, ok := s.Committed[f.Spec.Path]
-		if !ok {
-			t.Fatalf("%s: no committed content: %+v", f.Spec.Path, s)
-		}
-		return f.Changes(b)
-	}
-
-	// Three elements, committed.
-	e.AddElement(news, p)
-	e.AddElement(news, p)
-	e.Set(news, Path{"news", 1, "title"}, "one")
-	e.Set(news, Path{"news", 2, "title"}, "two")
-	if c := changes(news); !c.Changed(Path{"news", 1}) || !c.Changed(Path{"news", 1, "body"}) || c.Changed(Path{"news", 0}) {
-		t.Errorf("new elements: %+v", c)
-	}
-	if _, err := Save(ctx, a, e.Paths()); err != nil {
-		t.Fatal(err)
-	}
-	if c := changes(news); len(c.changed) != 0 || len(c.removed) != 0 {
-		t.Errorf("after saving: %+v", c)
-	}
-
-	// Removing an element does not mark the ones after it.
-	e.RemoveElement(news, p, 1)
-	if c := changes(news); len(c.changed) != 0 || c.Removed(p) != 1 {
-		t.Errorf("removed: %+v", c)
-	}
-	e.Set(news, Path{"news", 1, "title"}, "TWO")
-	if c := changes(news); !c.Changed(Path{"news", 1, "title"}) || !c.Changed(Path{"news", 1}) || c.Changed(Path{"news", 1, "date"}) || c.Changed(Path{"news", 0}) {
-		t.Errorf("edited: %+v", c)
-	}
-
-	// Back to the committed value: no mark.
-	tel, _ := Get(info.Values, Path{"tel"})
-	e.Set(info, Path{"tel"}, "1")
-	if c := changes(info); !c.Changed(Path{"tel"}) || len(c.changed) != 1 {
-		t.Errorf("tel: %+v", c)
-	}
-	e.Set(info, Path{"tel"}, tel)
-	if c := changes(info); len(c.changed) != 0 {
-		t.Errorf("tel set back: %+v", c)
-	}
-
-	// A file not committed yet is all new.
-	if c := info.Changes(nil); !c.Changed(Path{"tel"}) {
-		t.Errorf("not committed: %+v", c)
 	}
 }

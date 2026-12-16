@@ -275,8 +275,8 @@ func (s *State) cancelOpening() {
 	s.generation++
 }
 
-// buttons returns the buttons of the configuration. Without any, the
-// standard ones are shown.
+// buttons returns the buttons of the configuration, shown after the
+// standard ones.
 func (s *State) buttons() []schema.Action {
 	if s.editor == nil || s.editor.Config == nil {
 		return nil
@@ -401,8 +401,7 @@ func (s *State) showSyncResult(res app.SyncResult) {
 	default:
 		msgs = append(msgs, s.T("sync.done"))
 	}
-	// The message names the standard button; the status line tells it too.
-	if res.Ahead > 0 && !res.Conflict && len(s.buttons()) == 0 {
+	if res.Ahead > 0 && !res.Conflict {
 		msgs = append(msgs, s.T("sync.ahead", res.Ahead))
 	}
 	if len(res.Others) > 0 {
