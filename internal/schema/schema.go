@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
@@ -21,13 +22,76 @@ const ConfigFile = "_tomleditor.toml"
 // Config is the whole configuration file.
 type Config struct {
 	Repository Repository `toml:"repository" json:"repository"`
-	Files      []File     `toml:"file" json:"files"`
+	// Actions are what the user can do besides editing. Those of type
+	// "button", if any, are added after the standard buttons of the toolbar.
+	Actions []Action `toml:"action" json:"actions,omitempty"`
+	Files   []File   `toml:"file" json:"files"`
 }
 
 // Repository describes the Git repository holding the files.
 type Repository struct {
 	// Branch is the branch to edit and push. Defaults to "main".
 	Branch string `toml:"branch" json:"branch"`
+}
+
+// ActionButton is the type of the actions shown as a button of the toolbar.
+const ActionButton = "button"
+
+// Action runs commands at the root of the repository.
+type Action struct {
+	// Type is how the action is started. Only ActionButton for now.
+	Type  string `toml:"type" json:"type"`
+	Label Text   `toml:"label" json:"label"`
+	// Run are the commands, each one a program and its arguments. They run
+	// in order, without a shell, until one fails.
+	Run [][]string `toml:"run" json:"run"`
+	// OnError are the commands to clean up with when one of Run fails.
+	OnError [][]string `toml:"on_error" json:"on_error,omitempty"`
+	// Style is "" (normal), "primary" or "danger".
+	Style string `toml:"style" json:"style,omitempty"`
+	// When is when the button can be pressed: "" (always), "changed" (some
+	// files have changes not committed) or "unpublished" (everything is
+	// committed, but not pushed).
+	When string `toml:"when" json:"when,omitempty"`
+	// Confirm is a question to ask before running.
+	Confirm Text `toml:"confirm" json:"confirm,omitempty"`
+	// Output shows what the commands wrote.
+	Output bool `toml:"output" json:"output,omitempty"`
+	// DiscardInputs allows pressing the button while some inputs have
+	// problems, and so are not written to the files. They are discarded.
+	DiscardInputs bool `toml:"discard_inputs" json:"discard_inputs,omitempty"`
+}
+
+// Commits reports whether the action runs git commit.
+func (a *Action) Commits() bool {
+	return slices.ContainsFunc(a.Run, func(args []string) bool {
+		return len(args) > 1 && args[0] == "git" && args[1] == "commit"
+	})
+}
+
+func (a *Action) validate(where string) []error {
+	var errs []error
+	if a.Type != ActionButton {
+		errs = append(errs, fmt.Errorf("%s: type must be %s, not %q", where, ActionButton, a.Type))
+	}
+	if a.Label.Get("en") == "" {
+		errs = append(errs, fmt.Errorf("%s: label is empty", where))
+	}
+	if len(a.Run) == 0 {
+		errs = append(errs, fmt.Errorf("%s: run is empty", where))
+	}
+	for _, args := range slices.Concat(a.Run, a.OnError) {
+		if len(args) == 0 || args[0] == "" {
+			errs = append(errs, fmt.Errorf("%s: a command is empty", where))
+		}
+	}
+	if !slices.Contains([]string{"", "primary", "danger"}, a.Style) {
+		errs = append(errs, fmt.Errorf("%s: style must be primary or danger, not %q", where, a.Style))
+	}
+	if !slices.Contains([]string{"", "changed", "unpublished"}, a.When) {
+		errs = append(errs, fmt.Errorf("%s: when must be changed or unpublished, not %q", where, a.When))
+	}
+	return errs
 }
 
 // File is one editable TOML file, shown as one screen.
@@ -195,6 +259,9 @@ func (c *Config) Validate() error {
 	var errs []error
 	if len(c.Files) == 0 {
 		errs = append(errs, errors.New("no [[file]]"))
+	}
+	for i := range c.Actions {
+		errs = append(errs, c.Actions[i].validate(fmt.Sprintf("action[%d]", i))...)
 	}
 	paths := map[string]bool{}
 	for i, f := range c.Files {

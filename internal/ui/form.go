@@ -388,12 +388,20 @@ func (r *formRow) layout(context *guigui.Context) guigui.LinearLayout {
 				inputRow = append(inputRow, guigui.LinearLayoutItem{Widget: &r.errorText})
 			}
 			inputRow = append(inputRow, guigui.LinearLayoutItem{Size: guigui.FlexibleSize(1)})
+			// As below, the input keeps its own height when the label column
+			// is taller.
 			r.items = append(r.items, guigui.LinearLayoutItem{
 				Size: guigui.FlexibleSize(1),
 				Layout: &guigui.LinearLayout{
-					Direction: guigui.LayoutDirectionHorizontal,
-					Items:     inputRow,
-					Gap:       u / 2,
+					Direction: guigui.LayoutDirectionVertical,
+					Items: []guigui.LinearLayoutItem{
+						{Layout: &guigui.LinearLayout{
+							Direction: guigui.LayoutDirectionHorizontal,
+							Items:     inputRow,
+							Gap:       u / 2,
+						}},
+						{Size: guigui.FlexibleSize(1)},
+					},
 				},
 			})
 		} else {

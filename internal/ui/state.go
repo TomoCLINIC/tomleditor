@@ -35,7 +35,12 @@ type State struct {
 	lang i18n.Lang
 
 	// dir is the repository being edited; "" shows the screen to open one.
-	dir      string
+	dir string
+	// opening shows the screen to open another repository, keeping the
+	// current one to come back to.
+	opening bool
+	// openings counts how many times the opener was shown again.
+	openings int
 	openErr  string
 	editor   *app.Editor
 	selected int
@@ -57,8 +62,13 @@ type State struct {
 	message string
 	isError bool
 
-	dialog   dialogKind
-	diffText string
+	dialog    dialogKind
+	diffTitle string
+	diffText  string
+	// pressed is the button dialogConfirm asks about.
+	pressed schema.Action
+	// afterIdentity is what to do once dialogIdentity is answered.
+	afterIdentity func()
 
 	results chan func()
 	// generation changes whenever the state changes outside of event
@@ -71,8 +81,9 @@ type dialogKind int
 const (
 	dialogNone dialogKind = iota
 	dialogDiff
-	dialogDiscard
 	dialogIdentity
+	dialogConfirm
+	dialogDiscard
 )
 
 func newState() *State {
@@ -240,18 +251,134 @@ func (s *State) open(dir string) {
 	}
 	saveLastDir(root)
 	s.dir = root
+	s.opening = false
 	s.editor = nil
 	s.selected = 0
 	s.status = app.Status{}
 	s.sync()
 }
 
-// closeRepository goes back to the screen to open a repository.
-func (s *State) closeRepository() {
-	s.dir = ""
-	s.editor = nil
-	s.message = ""
+// showOpener reports whether to show the screen to open a repository.
+func (s *State) showOpener() bool {
+	return s.dir == "" || s.opening
+}
+
+// startOpening shows the screen to open another repository. The current one
+// stays as it is until another one is opened.
+func (s *State) startOpening() {
+	s.opening = true
+	s.openings++
+	s.openErr = ""
 	s.generation++
+}
+
+// openChosen opens the folder chosen in a folder chooser that was shown when
+// openings was as given. The chooser stays open when the opener is left, so
+// its result is ignored then, even if the opener is shown again since.
+func (s *State) openChosen(openings int, dir string, err error) bool {
+	if !s.showOpener() || s.openings != openings {
+		return false
+	}
+	switch {
+	case errors.Is(err, errNoChooser):
+	case err != nil:
+		s.openErr = err.Error()
+	case dir != "":
+		s.open(dir)
+		return true
+	}
+	return false
+}
+
+// cancelOpening goes back to the current repository.
+func (s *State) cancelOpening() {
+	s.opening = false
+	s.openErr = ""
+	s.generation++
+}
+
+// buttons returns the buttons of the configuration, shown after the
+// standard ones.
+func (s *State) buttons() []schema.Action {
+	if s.editor == nil || s.editor.Config == nil {
+		return nil
+	}
+	var bs []schema.Action
+	for _, a := range s.editor.Config.Actions {
+		if a.Type == schema.ActionButton {
+			bs = append(bs, a)
+		}
+	}
+	return bs
+}
+
+// canPress reports whether a button of the configuration can be pressed.
+func (s *State) canPress(b *schema.Action) bool {
+	if s.busy != "" || s.editor == nil || s.editor.Err != nil {
+		return false
+	}
+	blocked := s.blocked()
+	if blocked && !b.DiscardInputs {
+		return false
+	}
+	changed := len(s.status.Changed) > 0
+	switch b.When {
+	case "changed":
+		return changed || blocked
+	case "unpublished":
+		return !changed && s.status.Ahead > 0
+	}
+	return true
+}
+
+// press runs a button of the configuration, after asking what it needs.
+func (s *State) press(b schema.Action) {
+	if !s.canPress(&b) {
+		return
+	}
+	s.generation++
+	if len(b.Confirm) > 0 {
+		s.pressed = b
+		s.dialog = dialogConfirm
+		return
+	}
+	s.runButton(b)
+}
+
+func (s *State) runButton(b schema.Action) {
+	s.dialog = dialogNone
+	if s.status.NoIdentity && b.Commits() {
+		s.askIdentity(func() { s.runButton(b) })
+		return
+	}
+	dir, branch, label := s.dir, s.branch(), b.Label.Get(s.lang.Code())
+	s.run("busy.button", func(ctx context.Context) func() {
+		res := app.Run(ctx, dir, branch, b.Run, b.OnError)
+		return func() {
+			if s.dir != dir {
+				return
+			}
+			if res.WrongBranch != "" {
+				s.setMessage(s.T("button.wrong_branch", res.WrongBranch, branch), true)
+				return
+			}
+			// The commands may have changed the files, even when failing.
+			s.reload()
+			if res.Err != nil {
+				s.setError(res.Err)
+				return
+			}
+			if b.Output {
+				s.diffTitle, s.diffText = label, res.Output
+				if strings.TrimSpace(res.Output) == "" {
+					s.diffText = s.T("button.no_output")
+				}
+				s.dialog = dialogDiff
+				return
+			}
+			s.setMessage(s.T("button.done", label), false)
+		}
+	})
 }
 
 func (s *State) sync() {
@@ -385,8 +512,7 @@ func (s *State) save() {
 		return
 	}
 	if s.status.NoIdentity {
-		s.dialog = dialogIdentity
-		s.generation++
+		s.askIdentity(s.save)
 		return
 	}
 	dir, branch, paths := s.dir, s.branch(), s.paths()
@@ -410,7 +536,14 @@ func (s *State) save() {
 	})
 }
 
-func (s *State) setIdentityAndSave(name, email string) {
+// askIdentity asks who is committing, and then calls next.
+func (s *State) askIdentity(next func()) {
+	s.afterIdentity = next
+	s.dialog = dialogIdentity
+	s.generation++
+}
+
+func (s *State) setIdentity(name, email string) {
 	dir := s.dir
 	s.dialog = dialogNone
 	s.run("busy.save", func(ctx context.Context) func() {
@@ -421,7 +554,7 @@ func (s *State) setIdentityAndSave(name, email string) {
 				return
 			}
 			s.status.NoIdentity = false
-			s.save()
+			s.afterIdentity()
 		}
 	})
 }
@@ -460,12 +593,16 @@ func (s *State) publish() {
 	})
 }
 
+// discard throws away the changes not committed yet, on any branch.
 func (s *State) discard() {
 	s.dialog = dialogNone
 	dir, paths := s.dir, s.paths()
 	s.run("busy.discard", func(ctx context.Context) func() {
 		err := app.Discard(ctx, dir, paths)
 		return func() {
+			if s.dir != dir {
+				return
+			}
 			s.reload()
 			if err != nil {
 				s.setError(err)
@@ -488,7 +625,7 @@ func (s *State) showDiff() {
 			if strings.TrimSpace(diff) == "" {
 				diff = s.T("diff.none")
 			}
-			s.diffText = diff
+			s.diffTitle, s.diffText = s.T("diff.title"), diff
 			s.dialog = dialogDiff
 		}
 	})

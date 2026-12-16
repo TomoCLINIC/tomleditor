@@ -289,3 +289,59 @@ func TestUntracked(t *testing.T) {
 		t.Errorf("not deleted: %v", err)
 	}
 }
+
+func TestRun(t *testing.T) {
+	ctx := context.Background()
+	a, b := clones(t)
+	discard := schema.Action{Run: [][]string{{"git", "checkout", "HEAD", "--", "_data"}}}
+	save := schema.Action{Run: [][]string{{"git", "commit", "-m", "Update data", "--", "_data"}}}
+	publish := schema.Action{
+		Run: [][]string{
+			{"git", "pull", "--rebase", "--autostash", "origin", "main"},
+			{"git", "push", "origin", "HEAD:main"},
+		},
+		OnError: [][]string{{"git", "rebase", "--abort"}},
+	}
+	run := func(dir string, b schema.Action) RunResult { return Run(ctx, dir, "main", b.Run, b.OnError) }
+	edit := func(dir, tel string) {
+		e := Open(dir)
+		e.Set(e.Files[2], Path{"tel"}, tel)
+	}
+
+	edit(a, "A")
+	for _, b := range []schema.Action{save, publish} {
+		if res := run(a, b); res.Err != nil {
+			t.Fatal(res.Err)
+		}
+	}
+
+	// B changes the same value: publishing fails and the rebase is undone.
+	edit(b, "B")
+	if res := run(b, save); res.Err != nil {
+		t.Fatal(res.Err)
+	}
+	if res := run(b, publish); res.Err == nil {
+		t.Fatal("no error with a conflict")
+	}
+	if got := read(t, b, "_data/info.toml"); strings.Contains(got, "<<<<") || !strings.Contains(got, `tel = "B"`) {
+		t.Errorf("after the conflict:\n%s", got)
+	}
+	if s := GetStatus(ctx, b, "main", nil); s.Branch != "main" || s.Ahead != 1 {
+		t.Errorf("status = %+v", s)
+	}
+
+	edit(b, "C")
+	if res := run(b, discard); res.Err != nil || strings.Contains(read(t, b, "_data/info.toml"), `"C"`) {
+		t.Errorf("discard = %+v", res)
+	}
+
+	// It stops at the first failure.
+	res := Run(ctx, b, "main", [][]string{{"no-such-command"}, {"git", "tag", "x"}}, nil)
+	if res.Err == nil || gitCmd(t, b, "tag") != "" {
+		t.Errorf("Run = %+v", res)
+	}
+	gitCmd(t, b, "switch", "-q", "-c", "other")
+	if res := Run(ctx, b, "main", [][]string{{"git", "tag", "x"}}, nil); res.WrongBranch != "other" || gitCmd(t, b, "tag") != "" {
+		t.Errorf("Run on another branch = %+v", res)
+	}
+}

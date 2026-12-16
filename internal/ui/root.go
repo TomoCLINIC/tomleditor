@@ -81,7 +81,7 @@ func (r *Root) Build(context *guigui.Context, adder *guigui.ChildAdder) error {
 	s.lang = i18n.FromTag(context.FirstLocale())
 
 	adder.AddWidget(&r.background)
-	if s.dir == "" {
+	if s.showOpener() {
 		adder.AddWidget(&r.opener)
 		context.SetWindowTitle("tomleditor")
 		return nil
@@ -151,7 +151,7 @@ func (r *Root) statusLine() string {
 func (r *Root) Layout(context *guigui.Context, widgetBounds *guigui.WidgetBounds, layouter *guigui.ChildLayouter) {
 	b := widgetBounds.Bounds()
 	layouter.LayoutWidget(&r.background, b)
-	if r.state.dir == "" {
+	if r.state.showOpener() {
 		layouter.LayoutWidget(&r.opener, b)
 		return
 	}
@@ -246,7 +246,7 @@ func (c *sidebarContent) Build(context *guigui.Context, adder *guigui.ChildAdder
 
 	c.openButton.SetText(s.T("open.other"))
 	c.openButton.OnDown(func(context *guigui.Context) {
-		s.closeRepository()
+		s.startOpening()
 	})
 	context.SetEnabled(&c.openButton, s.busy == "")
 	return nil
@@ -281,19 +281,23 @@ type toolbar struct {
 	saveButton    basicwidget.Button
 	publishButton basicwidget.Button
 
+	// custom are the buttons of the configuration, shown at the right
+	// end.
+	custom guigui.WidgetSlice[*basicwidget.Button]
+
 	items []guigui.LinearLayoutItem
 }
 
 func (t *toolbar) Build(context *guigui.Context, adder *guigui.ChildAdder) error {
+	s := stateOf(context, t)
+	if s == nil {
+		return nil
+	}
 	adder.AddWidget(&t.syncButton)
 	adder.AddWidget(&t.diffButton)
 	adder.AddWidget(&t.discardButton)
 	adder.AddWidget(&t.saveButton)
 	adder.AddWidget(&t.publishButton)
-	s := stateOf(context, t)
-	if s == nil {
-		return nil
-	}
 	idle := s.busy == "" && s.editor != nil && s.editor.Err == nil
 	changed := len(s.status.Changed) > 0
 	unwritten := idle && s.blocked()
@@ -307,9 +311,10 @@ func (t *toolbar) Build(context *guigui.Context, adder *guigui.ChildAdder) error
 	context.SetEnabled(&t.diffButton, idle && changed)
 
 	t.discardButton.SetText(s.T("discard"))
-	t.discardButton.SetTintColor(basicwidget.DangerTintColor())
+	styleButton(&t.discardButton, "danger")
 	t.discardButton.OnDown(func(context *guigui.Context) {
 		s.dialog = dialogDiscard
+		s.generation++
 	})
 	context.SetEnabled(&t.discardButton, idle && (changed || unwritten))
 
@@ -323,7 +328,29 @@ func (t *toolbar) Build(context *guigui.Context, adder *guigui.ChildAdder) error
 	t.publishButton.OnDown(func(context *guigui.Context) { s.publish() })
 	context.SetEnabled(&t.publishButton, idle && s.status.Ahead > 0)
 
+	buttons := s.buttons()
+	t.custom.SetLen(len(buttons))
+	for i, w := range t.custom.All() {
+		b := buttons[i]
+		adder.AddWidget(w)
+		w.SetText(b.Label.Get(s.lang.Code()))
+		styleButton(w, b.Style)
+		w.OnDown(func(context *guigui.Context) { s.press(b) })
+		context.SetEnabled(w, s.canPress(&b))
+	}
 	return nil
+}
+
+// styleButton applies the style of a button of the configuration.
+func styleButton(w *basicwidget.Button, style string) {
+	w.SetType(basicwidget.ButtonTypeNormal)
+	w.SetTintColor(nil)
+	switch style {
+	case "primary":
+		w.SetType(basicwidget.ButtonTypePrimary)
+	case "danger":
+		w.SetTintColor(basicwidget.DangerTintColor())
+	}
 }
 
 func (t *toolbar) layout(context *guigui.Context) guigui.LinearLayout {
@@ -333,11 +360,13 @@ func (t *toolbar) layout(context *guigui.Context) guigui.LinearLayout {
 		guigui.LinearLayoutItem{Widget: &t.syncButton},
 		guigui.LinearLayoutItem{Widget: &t.diffButton},
 		guigui.LinearLayoutItem{Widget: &t.discardButton},
-		guigui.LinearLayoutItem{Size: guigui.FixedSize(u / 2)},
 		guigui.LinearLayoutItem{Widget: &t.saveButton},
 		guigui.LinearLayoutItem{Widget: &t.publishButton},
 		guigui.LinearLayoutItem{Size: guigui.FlexibleSize(1)},
 	)
+	for _, w := range t.custom.All() {
+		t.items = append(t.items, guigui.LinearLayoutItem{Widget: w})
+	}
 	return guigui.LinearLayout{
 		Direction: guigui.LayoutDirectionHorizontal,
 		Items:     t.items,
