@@ -18,6 +18,7 @@ import (
 	"github.com/guigui-gui/guigui"
 	"github.com/hajimehoshi/ebiten/v2"
 
+	"github.com/TomoCLINIC/tomleditor/internal/app"
 	"github.com/TomoCLINIC/tomleditor/internal/ui"
 )
 
@@ -59,6 +60,7 @@ func main() {
 		flag.Usage()
 		os.Exit(2)
 	}
+	app.SetupPath()
 	ebiten.SetWindowIcon(windowIcons())
 	root := ui.NewRoot(flag.Arg(0))
 	err := guigui.Run(root, &guigui.RunOptions{

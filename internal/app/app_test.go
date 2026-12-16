@@ -293,11 +293,7 @@ func TestUntracked(t *testing.T) {
 func TestRun(t *testing.T) {
 	ctx := context.Background()
 	a, b := clones(t)
-	c, err := schema.Load("../../examples/site")
-	if err != nil {
-		t.Fatal(err)
-	}
-	discard := c.Actions[0]
+	discard := schema.Action{Run: [][]string{{"git", "checkout", "HEAD", "--", "_data"}}}
 	save := schema.Action{Run: [][]string{{"git", "commit", "-m", "Update data", "--", "_data"}}}
 	publish := schema.Action{
 		Run: [][]string{

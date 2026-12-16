@@ -277,6 +277,7 @@ type toolbar struct {
 
 	syncButton    basicwidget.Button
 	diffButton    basicwidget.Button
+	discardButton basicwidget.Button
 	saveButton    basicwidget.Button
 	publishButton basicwidget.Button
 
@@ -294,6 +295,7 @@ func (t *toolbar) Build(context *guigui.Context, adder *guigui.ChildAdder) error
 	}
 	adder.AddWidget(&t.syncButton)
 	adder.AddWidget(&t.diffButton)
+	adder.AddWidget(&t.discardButton)
 	adder.AddWidget(&t.saveButton)
 	adder.AddWidget(&t.publishButton)
 	idle := s.busy == "" && s.editor != nil && s.editor.Err == nil
@@ -307,6 +309,14 @@ func (t *toolbar) Build(context *guigui.Context, adder *guigui.ChildAdder) error
 	t.diffButton.SetText(s.T("diff"))
 	t.diffButton.OnDown(func(context *guigui.Context) { s.showDiff() })
 	context.SetEnabled(&t.diffButton, idle && changed)
+
+	t.discardButton.SetText(s.T("discard"))
+	styleButton(&t.discardButton, "danger")
+	t.discardButton.OnDown(func(context *guigui.Context) {
+		s.dialog = dialogDiscard
+		s.generation++
+	})
+	context.SetEnabled(&t.discardButton, idle && (changed || unwritten))
 
 	t.saveButton.SetText(s.T("save"))
 	t.saveButton.SetType(basicwidget.ButtonTypePrimary)
@@ -349,6 +359,7 @@ func (t *toolbar) layout(context *guigui.Context) guigui.LinearLayout {
 	t.items = append(t.items,
 		guigui.LinearLayoutItem{Widget: &t.syncButton},
 		guigui.LinearLayoutItem{Widget: &t.diffButton},
+		guigui.LinearLayoutItem{Widget: &t.discardButton},
 		guigui.LinearLayoutItem{Size: guigui.FixedSize(u / 2)},
 		guigui.LinearLayoutItem{Widget: &t.saveButton},
 		guigui.LinearLayoutItem{Widget: &t.publishButton},

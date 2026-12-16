@@ -2,7 +2,6 @@ package ui
 
 import (
 	stdcontext "context"
-	"errors"
 	"slices"
 	"strings"
 
@@ -78,21 +77,13 @@ func (o *openScreen) Build(context *guigui.Context, adder *guigui.ChildAdder) er
 			return
 		}
 		o.choosing = true
-		prompt := s.T("open.title")
+		prompt, openings := s.T("open.title"), s.openings
 		s.background(func(ctx stdcontext.Context) func() {
 			dir, err := chooseFolder(ctx, prompt)
 			return func() {
 				o.choosing = false
-				if !s.showOpener() {
-					return // canceled meanwhile
-				}
-				switch {
-				case errors.Is(err, errNoChooser):
-				case err != nil:
-					s.openErr = err.Error()
-				case dir != "":
+				if s.openChosen(openings, dir, err) {
 					o.path.Widget().ForceSetValue(dir)
-					s.open(dir)
 				}
 			}
 		})

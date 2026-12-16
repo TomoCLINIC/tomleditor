@@ -38,7 +38,9 @@ type State struct {
 	dir string
 	// opening shows the screen to open another repository, keeping the
 	// current one to come back to.
-	opening  bool
+	opening bool
+	// openings counts how many times the opener was shown again.
+	openings int
 	openErr  string
 	editor   *app.Editor
 	selected int
@@ -81,6 +83,7 @@ const (
 	dialogDiff
 	dialogIdentity
 	dialogConfirm
+	dialogDiscard
 )
 
 func newState() *State {
@@ -264,8 +267,27 @@ func (s *State) showOpener() bool {
 // stays as it is until another one is opened.
 func (s *State) startOpening() {
 	s.opening = true
+	s.openings++
 	s.openErr = ""
 	s.generation++
+}
+
+// openChosen opens the folder chosen in a folder chooser that was shown when
+// openings was as given. The chooser stays open when the opener is left, so
+// its result is ignored then, even if the opener is shown again since.
+func (s *State) openChosen(openings int, dir string, err error) bool {
+	if !s.showOpener() || s.openings != openings {
+		return false
+	}
+	switch {
+	case errors.Is(err, errNoChooser):
+	case err != nil:
+		s.openErr = err.Error()
+	case dir != "":
+		s.open(dir)
+		return true
+	}
+	return false
 }
 
 // cancelOpening goes back to the current repository.
@@ -567,6 +589,26 @@ func (s *State) publish() {
 			default:
 				s.setMessage(s.T("publish.done", res.Pushed), false)
 			}
+		}
+	})
+}
+
+// discard throws away the changes not committed yet, on any branch.
+func (s *State) discard() {
+	s.dialog = dialogNone
+	dir, paths := s.dir, s.paths()
+	s.run("busy.discard", func(ctx context.Context) func() {
+		err := app.Discard(ctx, dir, paths)
+		return func() {
+			if s.dir != dir {
+				return
+			}
+			s.reload()
+			if err != nil {
+				s.setError(err)
+				return
+			}
+			s.setMessage(s.T("discard.done"), false)
 		}
 	})
 }

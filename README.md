@@ -26,9 +26,9 @@ A schema-driven editor for TOML data files in a local Git repository. Work in pr
 
 ### ボタン
 
-標準のボタン（Pull・Diff・Commit・Push）は、いつも表示します。
+標準のボタン（Pull・Diff・変更を破棄・Commit・Push）は、いつも表示します。
 その右に足すボタンの名称と、押したときに実行するコマンドを `[[action]]` で決められます。書いた順に並びます。
-「変更を破棄」（Discard）を足した例は [examples/site/_tomleditor.toml](examples/site/_tomleditor.toml) にあります。
+GitHub Actions のワークフローを実行する「公開」を足した例は [examples/site/_tomleditor.toml](examples/site/_tomleditor.toml) にあります。
 
 ```toml
 [[action]]
@@ -57,6 +57,7 @@ style = "primary"
 | `discard_inputs` | `true` なら、入力に問題があっても押せる。ファイルに書き込めていない入力は捨てる |
 
 - コマンドはリポジトリのルートで、シェルを通さずに実行します（`&&`・`|`・`*`・`$HOME` などは使えません）。5 分で打ち切ります。
+- Mac では、Finder から起動しても `gh` などが見つかるように、Homebrew のフォルダ（`/opt/homebrew/bin`・`/usr/local/bin`）を PATH に足します。
 - `[repository]` の `branch` 以外のブランチにいるときは実行しません。
 - `git commit` を含むボタンは、`user.name` / `user.email` がなければ先に入力を求めます。
 - **設定ファイルを変えられる人は、利用者の PC で実行されるコマンドを決められます。** 信頼できるリポジトリだけを開いてください。
@@ -75,6 +76,7 @@ go run ./cmd/tomleditor ~/path/to/site   # 省略すると前回開いたフォ�
 - 標準のボタンは次のとおりです。設定ファイルでほかのボタンを足せます。
   - **Pull**：origin の commit を取り込む（push していない commit は rebase する）。commit していない変更があるときは取り込まない。
   - **Diff**：commit していない差分を表示。
+  - **変更を破棄**（Discard）：commit していない変更を捨てて、最後の commit に戻す（確認あり）。
   - **Commit**：設定ファイルに書いたファイルのうち、変更したものを commit。
   - **Push**：push（origin が進んでいれば先に rebase する。拒否されたら取り込んで 1 回だけやり直す）。
 - **別のフォルダを開く**：開く画面で「キャンセル」を押すと、元の編集画面に戻ります。

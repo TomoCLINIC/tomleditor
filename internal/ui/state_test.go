@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/TomoCLINIC/tomleditor/internal/app"
@@ -34,6 +35,29 @@ func TestCancelOpening(t *testing.T) {
 	s.cancelOpening()
 	if s.showOpener() || s.openErr != "" || s.dir != "/site" || s.editor != e || s.selected != 2 {
 		t.Errorf("state after canceling = %+v", s)
+	}
+}
+
+func TestOpenChosen(t *testing.T) {
+	s := newState()
+	s.dir = "/site"
+	s.startOpening()
+	first := s.openings
+	s.cancelOpening()
+	s.openChosen(first, "/does/not/exist", nil)
+	if s.openErr != "" {
+		t.Error("the result of a chooser is used after canceling")
+	}
+	// Shown again: the chooser of the first time still does not count.
+	s.startOpening()
+	s.openChosen(first, "/does/not/exist", nil)
+	s.openChosen(first, "", errors.New("failed"))
+	if s.openErr != "" || s.dir != "/site" {
+		t.Error("the result of a canceled chooser is used after opening again")
+	}
+	s.openChosen(s.openings, "/does/not/exist", nil)
+	if s.openErr == "" {
+		t.Error("the result of the current chooser is ignored")
 	}
 }
 

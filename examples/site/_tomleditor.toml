@@ -5,17 +5,16 @@
 branch = "main"
 
 # ------------------------------------------------------------
-# 標準のボタン（Pull・Diff・Commit・Push）の右に足すボタン
+# 標準のボタン（Pull・Diff・変更を破棄・Commit・Push）の右に足すボタン
 #   run のコマンドをリポジトリのルートで順に実行し、失敗したら止まる
 # ------------------------------------------------------------
+# push だけでは公開されないので、publish.yaml を実行して公開する（gh が必要）
 [[action]]
 type = "button"
-label = { ja = "変更を破棄", en = "Discard" }
-run = [["git", "checkout", "HEAD", "--", "_data"]]
-when = "changed"
-style = "danger"
-confirm = { ja = "commit していない変更を破棄しますか？ 入力した内容は元に戻せません。", en = "Discard the uncommitted changes? What you entered cannot be recovered." }
-discard_inputs = true
+label = { ja = "公開", en = "Publish" }
+run = [["gh", "workflow", "run", "publish.yaml", "--ref", "main"]]
+style = "primary"
+confirm = { ja = "push 済みの内容をホームページに公開しますか？ 反映まで数分かかります。", en = "Publish what has been pushed to the site? It takes a few minutes." }
 
 # ------------------------------------------------------------
 # お知らせ
