@@ -27,7 +27,7 @@ A schema-driven editor for TOML data files in a local Git repository. Work in pr
 ### ボタン
 
 標準のボタン（Pull・Diff・変更を破棄・Commit・Push）は、いつも表示します。
-その右に足すボタンの名称と、押したときに実行するコマンドを `[[action]]` で決められます。書いた順に並びます。
+右端に足すボタンの名称と、押したときに実行するコマンドを `[[action]]` で決められます。書いた順に並びます。
 GitHub Actions のワークフローを実行する「公開」を足した例は [examples/site/_tomleditor.toml](examples/site/_tomleditor.toml) にあります。
 
 ```toml

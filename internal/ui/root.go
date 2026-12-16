@@ -281,8 +281,8 @@ type toolbar struct {
 	saveButton    basicwidget.Button
 	publishButton basicwidget.Button
 
-	// custom are the buttons of the configuration, shown after the standard
-	// ones.
+	// custom are the buttons of the configuration, shown at the right
+	// end.
 	custom guigui.WidgetSlice[*basicwidget.Button]
 
 	items []guigui.LinearLayoutItem
@@ -360,17 +360,13 @@ func (t *toolbar) layout(context *guigui.Context) guigui.LinearLayout {
 		guigui.LinearLayoutItem{Widget: &t.syncButton},
 		guigui.LinearLayoutItem{Widget: &t.diffButton},
 		guigui.LinearLayoutItem{Widget: &t.discardButton},
-		guigui.LinearLayoutItem{Size: guigui.FixedSize(u / 2)},
 		guigui.LinearLayoutItem{Widget: &t.saveButton},
 		guigui.LinearLayoutItem{Widget: &t.publishButton},
+		guigui.LinearLayoutItem{Size: guigui.FlexibleSize(1)},
 	)
-	if t.custom.Len() > 0 {
-		t.items = append(t.items, guigui.LinearLayoutItem{Size: guigui.FixedSize(u / 2)})
-		for _, w := range t.custom.All() {
-			t.items = append(t.items, guigui.LinearLayoutItem{Widget: w})
-		}
+	for _, w := range t.custom.All() {
+		t.items = append(t.items, guigui.LinearLayoutItem{Widget: w})
 	}
-	t.items = append(t.items, guigui.LinearLayoutItem{Size: guigui.FlexibleSize(1)})
 	return guigui.LinearLayout{
 		Direction: guigui.LayoutDirectionHorizontal,
 		Items:     t.items,
