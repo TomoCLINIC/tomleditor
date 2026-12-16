@@ -26,14 +26,14 @@ A schema-driven editor for TOML data files in a local Git repository. Work in pr
 
 ### ボタン
 
-標準のボタン（同期・変更を見る・保存・公開）は、いつも表示します。
+標準のボタン（Pull・Diff・Commit・Push）は、いつも表示します。
 その右に足すボタンの名称と、押したときに実行するコマンドを `[[action]]` で決められます。書いた順に並びます。
-「取り消す」を足した例は [examples/site/_tomleditor.toml](examples/site/_tomleditor.toml) にあります。
+「変更を破棄」（Discard）を足した例は [examples/site/_tomleditor.toml](examples/site/_tomleditor.toml) にあります。
 
 ```toml
 [[action]]
 type = "button"
-label = { ja = "保存して公開", en = "Save and publish" }
+label = { ja = "Commit して Push", en = "Commit and push" }
 run = [
   ["git", "commit", "-m", "Update data", "--", "_data"],
   ["git", "pull", "--rebase", "--autostash", "origin", "main"],
@@ -69,17 +69,17 @@ TOML ファイルのコメントや並び順は保ったまま、変わった値
 go run ./cmd/tomleditor ~/path/to/site   # 省略すると前回開いたフォルダ
 ```
 
-- 起動すると origin を fetch し、遅れていれば取り込みます（保存していない変更があるときは取り込みません）。
+- 起動すると origin を fetch し、遅れていれば取り込みます（commit していない変更があるときは取り込みません）。
 - 左のファイル一覧から選んで編集すると、問題がなければすぐファイルに書き込みます。
   問題がある値は赤く表示し、直すまで書き込みません。
 - 標準のボタンは次のとおりです。設定ファイルでほかのボタンを足せます。
-  - **同期**：他の人の変更を取り込む。
-  - **変更を見る**：保存していない差分。
-  - **保存**：変更したファイルを commit。
-  - **公開**：push（拒否されたら取り込んで 1 回だけやり直す）。
+  - **Pull**：origin の commit を取り込む（push していない commit は rebase する）。commit していない変更があるときは取り込まない。
+  - **Diff**：commit していない差分を表示。
+  - **Commit**：設定ファイルに書いたファイルのうち、変更したものを commit。
+  - **Push**：push（origin が進んでいれば先に rebase する。拒否されたら取り込んで 1 回だけやり直す）。
 - **別のフォルダを開く**：開く画面で「キャンセル」を押すと、元の編集画面に戻ります。
 - git の認証は今の設定（ssh / credential helper / gh）をそのまま使います。
-  `user.name` / `user.email` がなければ、保存時に入力を求めます。
+  `user.name` / `user.email` がなければ、commit 時に入力を求めます。
 - 前回開いたフォルダは `~/.config/tomleditor/state.toml`（`$XDG_CONFIG_HOME` があればその下、Windows は `%AppData%\tomleditor\state.toml`）に覚えておきます。
 - 表示言語は OS の設定に従います（日本語・英語）。`GUIGUI_LOCALES=en` で切り替えられます。
 

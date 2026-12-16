@@ -5,16 +5,16 @@
 branch = "main"
 
 # ------------------------------------------------------------
-# 標準のボタン（同期・変更を見る・保存・公開）の右に足すボタン
+# 標準のボタン（Pull・Diff・Commit・Push）の右に足すボタン
 #   run のコマンドをリポジトリのルートで順に実行し、失敗したら止まる
 # ------------------------------------------------------------
 [[action]]
 type = "button"
-label = { ja = "取り消す", en = "Discard" }
+label = { ja = "変更を破棄", en = "Discard" }
 run = [["git", "checkout", "HEAD", "--", "_data"]]
 when = "changed"
 style = "danger"
-confirm = { ja = "保存していない変更を取り消しますか？ 入力した内容は元に戻せません。", en = "Discard the unsaved changes? What you entered cannot be recovered." }
+confirm = { ja = "commit していない変更を破棄しますか？ 入力した内容は元に戻せません。", en = "Discard the uncommitted changes? What you entered cannot be recovered." }
 discard_inputs = true
 
 # ------------------------------------------------------------

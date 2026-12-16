@@ -19,7 +19,7 @@ func TestLoadExample(t *testing.T) {
 	if len(c.Actions) != 1 {
 		t.Fatalf("buttons = %+v", c.Actions)
 	}
-	if b := c.Actions[0]; b.Commits() || b.When != "changed" || b.Label.Get("ja") != "取り消す" {
+	if b := c.Actions[0]; b.Commits() || b.When != "changed" || b.Label.Get("ja") != "変更を破棄" {
 		t.Errorf("button = %+v", b)
 	}
 	if b := (Action{Run: [][]string{{"git", "commit", "-m", "x"}}}); !b.Commits() {
